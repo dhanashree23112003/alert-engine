@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"alert-engine/app/stream"
+	"alert-engine/app/stream/stats"
 	"alert-engine/app/twelvedata"
 )
 
@@ -46,28 +47,47 @@ type Engine interface {
 	LiveSymbols() []string
 	Changed() <-chan struct{}
 	Disconnected()
+	Stats() *stats.Stats
 }
 
 // Feed keeps the WebSocket connected and passes prices to the engine.
 type Feed struct {
 	engine Engine
+	stats  *stats.Stats
 	dial   func(context.Context) (*twelvedata.Socket, error)
 	queues []chan stream.Tick
 
 	maxWait, retryFor time.Duration
 
-	pending atomic.Int64 // ticks that are queued or being applied
-	dropped atomic.Int64 // ticks given up: no room in the queue, or not saved in time
-	full    atomic.Int64 // how often the reader had to wait for room
+	pending     atomic.Int64 // ticks that are queued or being applied
+	state       atomic.Value // string, see stream.FeedStatus
+	connections atomic.Int64
+	lastTick    atomic.Int64 // Unix microseconds, 0 before the first live tick
 }
 
 // NewFeed returns a feed that opens connections with dial.
 func NewFeed(engine Engine, dial func(context.Context) (*twelvedata.Socket, error)) *Feed {
-	f := &Feed{engine: engine, dial: dial, queues: make([]chan stream.Tick, dispatchers), maxWait: maxWait, retryFor: retryFor}
+	f := &Feed{
+		engine: engine, stats: engine.Stats(), dial: dial, queues: make([]chan stream.Tick, dispatchers),
+		maxWait: maxWait, retryFor: retryFor,
+	}
+	f.state.Store("off")
 	for i := range f.queues {
 		f.queues[i] = make(chan stream.Tick, queueSize)
 	}
 	return f
+}
+
+// Status describes the price stream.
+func (f *Feed) Status() stream.FeedStatus {
+	s := stream.FeedStatus{State: f.state.Load().(string), Connections: f.connections.Load(), Capacity: queueSize}
+	if at := f.lastTick.Load(); at != 0 {
+		s.LastTick = time.UnixMicro(at)
+	}
+	for _, q := range f.queues {
+		s.Depths = append(s.Depths, len(q))
+	}
+	return s
 }
 
 // Run works until ctx is cancelled. It connects again whenever the connection is lost.
@@ -84,14 +104,17 @@ func (f *Feed) stayConnected(ctx context.Context) {
 	backoff := 250 * time.Millisecond
 	for ctx.Err() == nil {
 		if len(f.engine.LiveSymbols()) == 0 {
+			f.state.Store("idle")
 			select {
 			case <-ctx.Done():
 			case <-f.engine.Changed():
 			}
 			continue
 		}
+		f.state.Store("connecting")
 		started := time.Now()
 		err := f.connection(ctx)
+		f.state.Store("connecting")
 		// Ticks of the old connection must not be taken for the first ones of the next.
 		f.settle(ctx)
 		f.engine.Disconnected()
@@ -118,6 +141,8 @@ func (f *Feed) connection(ctx context.Context) error {
 	}
 	defer socket.Close()
 	slog.Info("price stream connected")
+	f.connections.Add(1)
+	f.state.Store("connected")
 
 	group, ctx := errgroup.WithContext(ctx)
 	subscribed := newSubscriptions()
@@ -197,23 +222,25 @@ func (f *Feed) read(ctx context.Context, socket *twelvedata.Socket, subscribed *
 // enqueue queues a tick. It waits for room if it has to, but not so long that the connection suffers.
 func (f *Feed) enqueue(ctx context.Context, t stream.Tick) error {
 	q := f.queue(t.Symbol)
+	f.stats.Received.Add(1)
+	f.lastTick.Store(t.Received.UnixMicro())
 	f.pending.Add(1)
 	select {
 	case q <- t:
 		return nil
 	default:
 	}
-	f.full.Add(1)
+	f.stats.Waits.Add(1)
 	select {
 	case q <- t:
 		return nil
 	case <-time.After(f.maxWait):
 		f.pending.Add(-1)
-		slog.Error("live tick dropped, its queue is full", "symbol", t.Symbol, "dropped", f.dropped.Add(1))
+		slog.Error("live tick dropped, its queue is full", "symbol", t.Symbol, "dropped", f.stats.Dropped.Add(1))
 		return nil
 	case <-ctx.Done():
 		f.pending.Add(-1)
-		slog.Error("live tick dropped, the connection ended", "symbol", t.Symbol, "dropped", f.dropped.Add(1))
+		slog.Error("live tick dropped, the connection ended", "symbol", t.Symbol, "dropped", f.stats.Dropped.Add(1))
 		return ctx.Err()
 	}
 }
@@ -267,7 +294,7 @@ func (f *Feed) apply(ctx context.Context, batch []stream.Tick) {
 		}
 		if time.Since(began) > f.retryFor {
 			slog.Error("live ticks dropped, they could not be saved", "ticks", len(batch),
-				"dropped", f.dropped.Add(int64(len(batch))), "error", err)
+				"dropped", f.stats.Dropped.Add(int64(len(batch))), "error", err)
 			return
 		}
 		slog.Warn("live ticks were not saved, trying again", "ticks", len(batch), "error", err)

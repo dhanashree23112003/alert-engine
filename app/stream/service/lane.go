@@ -264,7 +264,10 @@ func (l *lane) check(w *watched, t stream.Tick, out *changeSet) {
 	}
 	if holds {
 		a := alert.New(w.rule, l.symbol, t.Time, w.rule.Values(l))
-		a.ReceivedAt = t.Received
+		if l.live {
+			a.ReceivedAt = t.Received
+		}
+		out.received = append(out.received, t.Received)
 		out.Alerts = append(out.Alerts, a)
 	}
 }

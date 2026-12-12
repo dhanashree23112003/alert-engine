@@ -75,16 +75,20 @@ func (f *fakeFeed) state() (*websocket.Conn, int, int) {
 	return f.conn, len(f.subscribed), f.connections
 }
 
+// ready waits for a connection that has subscribed to all symbols.
+func (f *fakeFeed) ready(symbols, connection int) error {
+	for began := time.Now(); time.Since(began) < 30*time.Second; time.Sleep(10 * time.Millisecond) {
+		if _, n, c := f.state(); n == symbols && c == connection {
+			return nil
+		}
+	}
+	return fmt.Errorf("the engine did not subscribe to all symbols")
+}
+
 // floodLive sends all ticks over the WebSocket.
 func floodLive(ctx context.Context, o options, e *engine, f *fakeFeed, ticks []tick, rules int) error {
-	symbols := min(o.symbols, rules)
-	for began := time.Now(); ; time.Sleep(10 * time.Millisecond) {
-		if _, n, _ := f.state(); n == symbols {
-			break
-		}
-		if time.Since(began) > 30*time.Second {
-			return fmt.Errorf("the engine did not subscribe to all symbols")
-		}
+	if err := f.ready(min(o.symbols, rules), 1); err != nil {
+		return err
 	}
 	messages := make([][]byte, len(ticks))
 	for i, t := range ticks {
@@ -92,13 +96,25 @@ func floodLive(ctx context.Context, o options, e *engine, f *fakeFeed, ticks []t
 			symbolName("live", t.symbol), t.at.Unix(), t.price)
 	}
 
-	conn, _, before := f.state()
+	conn, _, _ := f.state()
+	drops := 0
 	var slowest time.Duration
 	stalled := make(chan error, 1)
 	began := time.Now()
 	for i := range ticks {
 		if o.stall > 0 && i == len(ticks)/10 {
 			go func() { stalled <- e.stall(ctx, o.stall) }()
+		}
+		if drops < o.drops && i == len(ticks)*(drops+1)/(o.drops+1) {
+			// A proper close lets the engine read everything sent before it, so no alert may be missing.
+			drops++
+			_ = conn.Close(websocket.StatusGoingAway, "test")
+			lost := time.Now()
+			if err := f.ready(min(o.symbols, rules), drops+1); err != nil {
+				return err
+			}
+			conn, _, _ = f.state()
+			fmt.Printf("connection closed after %d ticks; subscribed again after %v\n", i, time.Since(lost).Round(time.Millisecond))
 		}
 		if o.rate > 0 {
 			if early := time.Duration(i)*time.Second/time.Duration(o.rate) - time.Since(began); early > time.Millisecond {
@@ -119,8 +135,8 @@ func floodLive(ctx context.Context, o options, e *engine, f *fakeFeed, ticks []t
 			return err
 		}
 	}
-	if _, _, after := f.state(); after != before {
-		return fmt.Errorf("the engine connected again %d times", after-before)
+	if _, _, n := f.state(); n != drops+1 {
+		return fmt.Errorf("the engine connected %d times, want %d", n, drops+1)
 	}
 	return nil
 }

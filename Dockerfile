@@ -8,4 +8,5 @@ RUN CGO_ENABLED=0 go build -trimpath -o /alert-engine .
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /alert-engine /usr/local/bin/alert-engine
-CMD ["alert-engine", "serve"]
+ENV DATABASE_PATH=/data/engine.db
+CMD ["alert-engine", "supervise"]

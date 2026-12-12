@@ -24,7 +24,7 @@ func Execute() int {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newServeCommand())
+	root.AddCommand(newServeCommand(), newSuperviseCommand())
 
 	if err := root.ExecuteContext(ctx); err != nil {
 		slog.Error("command failed", "error", err)

@@ -368,6 +368,36 @@ func TestCorrectionOfALongerCandle(t *testing.T) {
 	b.want(302, 306)
 }
 
+func TestRuleAddedDuringAWarmupWaitsForItsOwnHistory(t *testing.T) {
+	b := newBench(t)
+	b.rule("BTC/USD", smaRule("1min"))
+	b.live(130, 2, 50)
+	first := warmup(t, b)
+	b.rule("BTC/USD", `{"left": {"indicator": {"name": "ema", "interval": "1min", "time_period": 2}}, "op": "gt", "right": {"value": 25}}`)
+	history := make([]candle.Candle, 30)
+	for i := range history {
+		history[i] = candle.Candle{Start: first.Before.Add(time.Duration(i-len(history)) * time.Minute), Close: 20}
+	}
+	history[len(history)-first.Count].Close = 2000 // the average of the short history is above 25, of the whole one it is not
+	if err := b.engine.Merge(t.Context(), first, history[len(history)-first.Count:]); err != nil {
+		t.Fatal(err)
+	}
+	b.live(131, 2, 19)
+	b.live(132, 2, 50) // the first rule has its history and fires
+	b.want(132)
+
+	second := warmup(t, b)
+	if second.Count <= first.Count {
+		t.Fatalf("asked for %d candles after %d", second.Count, first.Count)
+	}
+	history[len(history)-first.Count].Close = 20
+	if err := b.engine.Merge(t.Context(), second, history); err != nil {
+		t.Fatal(err)
+	}
+	b.live(133, 2, 50)
+	b.want(132)
+}
+
 func TestGapDoesNotRepeatAnAlert(t *testing.T) {
 	b := newBench(t)
 	b.rule("BTC/USD", smaRule("1min"))

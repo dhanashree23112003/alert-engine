@@ -58,7 +58,7 @@ def main():
         row = next((v for v in values if v["datetime"] == candle.strftime("%Y-%m-%d %H:%M:%S")), None)
         got = next(iter(alert["values"].values()))
         want = float(next(v for k, v in row.items() if k != "datetime")) if row else None
-        off = abs(got - want) / abs(want) * 100 if want else None
+        off = None if want is None else 0 if got == want else abs(got - want) / abs(want or 1) * 100
         ok = off is not None and off <= 0.5
         failed += not ok
         print(f"  [{'PASS' if ok else 'FAIL'}] {symbol} {interval} {name}: engine {got}, API {want}, off by {off if off is None else round(off, 4)}%")

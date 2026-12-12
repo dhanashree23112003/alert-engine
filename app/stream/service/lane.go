@@ -257,7 +257,11 @@ func (l *lane) check(w *watched, t stream.Tick, out *changeSet) {
 		return
 	}
 	w.active = holds
-	out.states[w] = l.symbol
+	if _, changed := out.states[w]; changed {
+		delete(out.states, w) // back to what is saved
+	} else {
+		out.states[w] = l.symbol
+	}
 	if holds {
 		a := alert.New(w.rule, l.symbol, t.Time, w.rule.Values(l))
 		a.ReceivedAt = t.Received

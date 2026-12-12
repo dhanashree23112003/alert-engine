@@ -34,7 +34,7 @@ dies; the container uses that, because Linux ignores `kill -9` sent to a contain
 | 5 Scale | done up to 5000 rules | `evals/load_test.py` |
 | 6 Fundamentals | done | public evals |
 | 7 Credit limit | done | `evals/credit_test.py`, a fake API with a 610-credit limit |
-| 8 News and earnings | done | unit tests with a fake API |
+| 8 News and earnings | done | unit tests with a fake API, and real press releases on the live server |
 | 9 UI | done | at `/` |
 
 ## How it works

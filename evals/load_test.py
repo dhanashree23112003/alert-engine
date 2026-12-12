@@ -30,7 +30,8 @@ def http(base, method, path, body=None):
                           {"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN})
     r = connections.c.getresponse()
     data = r.read()
-    if r.status >= 300:
+    # A proxy may deliver a DELETE twice; the second one finds nothing.
+    if r.status >= 300 and not (method == "DELETE" and r.status == 404):
         raise RuntimeError(f"{method} {path}: {r.status} {data[:200]}")
     return json.loads(data or b"null")
 

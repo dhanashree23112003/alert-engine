@@ -257,7 +257,7 @@ func TestNewsFiresOncePerItem(t *testing.T) {
 	f := newFixture(t)
 	f.api.closes["AAPL"] = []dayClose{{Date: day(5), Close: 10}}
 	item := func(id string, age time.Duration) string {
-		return fmt.Sprintf(`{"id": %q, "datetime": %q, "title": "T"}`, id, time.Now().Add(-age).UTC().Format(time.RFC3339))
+		return fmt.Sprintf(`{"id": %q, "datetime": %q, "title": "A &amp; B"}`, id, time.Now().Add(-age).UTC().Format(time.RFC3339))
 	}
 	f.api.bodies["/press_releases AAPL"] = `{"press_releases": [` + item("old", 48*time.Hour) + `]}`
 	f.rule(t, `{"symbols": ["AAPL"], "condition": {"news": {}}}`)
@@ -273,6 +273,13 @@ func TestNewsFiresOncePerItem(t *testing.T) {
 		if got := f.check(t); len(got) != want {
 			t.Errorf("step %d: %d alerts, want %d", step, len(got), want)
 		}
+	}
+	found, err := alerts.New(f.db).Since(t.Context(), "u", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if title := found[0].Values[rule.NewsKey]; title != "A & B" {
+		t.Errorf("title %q still has HTML entities", title)
 	}
 }
 

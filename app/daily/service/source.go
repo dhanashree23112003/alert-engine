@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log/slog"
 	"net/url"
 	"strconv"
@@ -263,6 +264,9 @@ func (s *Source) News(ctx context.Context, p twelvedata.Priority, symbol string)
 		}
 		if err := json.Unmarshal(body, &in); err != nil {
 			return nil, time.Time{}, fmt.Errorf("decode press releases: %w", err)
+		}
+		for i := range in.Items {
+			in.Items[i].Title = html.UnescapeString(in.Items[i].Title)
 		}
 		return in.Items, expires, nil
 	})

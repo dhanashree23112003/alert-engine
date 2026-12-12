@@ -164,7 +164,8 @@ func (e *Engine) Remove(r *rule.Rule) {
 	e.signal()
 }
 
-// changeSet collects changes. Rule states are kept per rule, so only the final one is written.
+// changeSet collects changes. states holds the rules whose state differs from the saved one, so a rule that changes
+// and changes back within a batch is not written.
 type changeSet struct {
 	stream.Changes
 	states map[*watched]string

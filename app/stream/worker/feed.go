@@ -27,7 +27,8 @@ const (
 	maxBackoff     = 5 * time.Second
 
 	dispatchers = 8
-	batchSize   = 256
+	// batchSize bounds a transaction. A batch is whatever has queued up, so under load commits get bigger, not more.
+	batchSize = 4096
 	// queueSize is how many ticks of one queue may wait while the database is slow. Together the queues hold half a
 	// million ticks in about 40 MB.
 	queueSize = 1 << 16

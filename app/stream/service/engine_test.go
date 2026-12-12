@@ -37,13 +37,18 @@ type bench struct {
 // failing is the real repository with a switch to make saving fail.
 type failing struct {
 	*repository.Repository
-	err error
+	err   error
+	mu    sync.Mutex
+	saved stream.Changes // the latest
 }
 
 func (f *failing) Save(ctx context.Context, c stream.Changes) error {
 	if f.err != nil {
 		return f.err
 	}
+	f.mu.Lock()
+	f.saved = c
+	f.mu.Unlock()
 	return f.Repository.Save(ctx, c)
 }
 
@@ -151,6 +156,32 @@ func TestRestartNeitherRepeatsNorForgets(t *testing.T) {
 	b.restart()
 	b.tick("EVAL:A", 3, 101) // it was false, so it fires again
 	b.want(0, 2, 3)
+}
+
+func TestBatchSavesOnlyWhatChanged(t *testing.T) {
+	b := newBench(t)
+	b.rule("EVAL:A", above100)
+	saves := func(candles, states, alerts int) {
+		t.Helper()
+		s := b.repo.saved
+		if len(s.Last) != 1 || len(s.Candles) != candles || len(s.States) != states || len(s.Alerts) != alerts {
+			t.Errorf("saved %d last ticks, %d candles, %d states, %d alerts; want 1, %d, %d, %d",
+				len(s.Last), len(s.Candles), len(s.States), len(s.Alerts), candles, states, alerts)
+		}
+	}
+	b.tick("EVAL:A", 0, 99, 98, 99)
+	saves(0, 0, 0)
+	b.tick("EVAL:A", 3, 101, 99, 102, 99) // fires twice but ends as it was
+	saves(0, 0, 2)
+	b.restart()
+	b.tick("EVAL:A", 7, 101, 102)
+	saves(0, 1, 1)
+	b.tick("EVAL:A", 9, 99, 101) // fires again and is still active
+	saves(0, 0, 1)
+	b.restart()
+	b.tick("EVAL:A", 60, 102) // no repeat after a restart; the 1min candle closes
+	saves(1, 0, 0)
+	b.want(3, 5, 7, 10)
 }
 
 func TestCandlesCloseOnTheFirstTickOfTheNextInterval(t *testing.T) {

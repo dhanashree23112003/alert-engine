@@ -46,6 +46,8 @@ type series struct {
 	ownFrom    time.Time
 	needWarmup bool
 	warming    bool
+	// closedBy is the time of the tick that gave the latest closed candle its close.
+	closedBy time.Time
 }
 
 type indicator struct {
@@ -182,7 +184,8 @@ func (s *series) gapBefore(now time.Time) bool {
 func (l *lane) tick(t stream.Tick, out *changeSet) {
 	now := t.Time
 	if now.Before(l.clock) {
-		now = l.clock // a late live tick still counts as a price, but cannot reopen a candle
+		l.correct(t, out)
+		return
 	}
 	l.price = rule.Pair{Cur: t.Price, HasCur: true}
 	if l.last != nil {
@@ -217,7 +220,7 @@ func (l *lane) closeCandle(s *series, now time.Time, out *changeSet) {
 		return // already known from the API
 	}
 	c := candle.Candle{Start: open, Close: l.last.Price}
-	s.closed = append(s.closed, c)
+	s.closed, s.closedBy = append(s.closed, c), l.clock
 	out.Candles = append(out.Candles, stream.ClosedCandle{Symbol: l.symbol, Interval: s.interval, Candle: c})
 
 	// Trimming in steps keeps memory bounded without moving the whole history on every candle.
@@ -229,6 +232,41 @@ func (l *lane) closeCandle(s *series, now time.Time, out *changeSet) {
 		if ind.series == s {
 			ind.state.Update(c.Close)
 			ind.refresh()
+		}
+	}
+}
+
+// correct handles a live price for a minute before the latest one. It is not the current price, so no rule is checked,
+// but it replaces the close of the candles that end with that minute. EVAL: ticks never go back in time.
+func (l *lane) correct(t stream.Tick, out *changeSet) {
+	for _, s := range l.series {
+		start := t.Time.Truncate(s.length)
+		if !start.Before(l.clock.Truncate(s.length)) {
+			continue // still open, and it has a later price
+		}
+		i, found := slices.BinarySearchFunc(s.closed, start, func(c candle.Candle, start time.Time) int { return c.Start.Compare(start) })
+		c := candle.Candle{Start: start, Close: t.Price}
+		switch {
+		case !found && i == 0 && len(s.closed) > 0:
+			continue // older than the history
+		case !found:
+			s.closed = slices.Insert(s.closed, i, c) // the minute had no price until now
+		case s.closedBy.Truncate(s.length).Equal(start) && t.Time.Before(s.closedBy):
+			continue // the candle has a later price
+		case !s.closedBy.Truncate(s.length).Equal(start) && t.Time.Add(time.Minute).Before(start.Add(s.length)):
+			continue // only the last minute of an older candle is known to be its close
+		default:
+			s.closed[i] = c
+		}
+		if i == len(s.closed)-1 {
+			s.closedBy = t.Time
+		}
+		out.Candles = append(out.Candles, stream.ClosedCandle{Symbol: l.symbol, Interval: s.interval, Candle: c})
+		for _, ind := range l.indicators {
+			if ind.series == s {
+				// The new value also becomes the previous one: a correction is not a crossing.
+				_ = ind.rebuild() // fails only for an unknown indicator, and this one was built before
+			}
 		}
 	}
 }
@@ -263,7 +301,11 @@ func (l *lane) check(w *watched, t stream.Tick, out *changeSet) {
 		out.states[w] = l.symbol
 	}
 	if holds {
-		a := alert.New(w.rule, l.symbol, t.Time, w.rule.Values(l))
+		at := t.Time
+		if l.live {
+			at = t.Received // its time is only the minute
+		}
+		a := alert.New(w.rule, l.symbol, at, w.rule.Values(l))
 		if l.live {
 			a.ReceivedAt = t.Received
 		}

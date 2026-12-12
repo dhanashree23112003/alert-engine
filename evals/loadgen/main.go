@@ -47,10 +47,19 @@ type tick struct {
 	sent   time.Time
 }
 
-// firing identifies an alert that has to exist exactly once.
+// firing identifies an alert that has to exist exactly once. The time of a live alert is when the engine received the
+// tick, which is not known in advance, so every live price of a symbol is different and identifies the tick instead.
 type firing struct {
-	rule string
-	at   int64 // microseconds
+	rule  string
+	at    int64 // microseconds, eval only
+	price float64
+}
+
+func newFiring(mode, rule string, at time.Time, price float64) firing {
+	if mode == "live" {
+		return firing{rule: rule, price: price}
+	}
+	return firing{rule, at.UnixMicro(), price}
 }
 
 func main() {
@@ -100,7 +109,7 @@ func run(ctx context.Context, o options) error {
 		return err
 	}
 	fmt.Printf("%d rules for %d users on %d symbols created in %.1f s\n", o.rules, o.users, o.symbols, time.Since(began).Seconds())
-	want := expected(rules, ticks)
+	want := expected(o.mode, rules, ticks)
 
 	if o.mode == "live" {
 		err = floodLive(ctx, o, e, feed, ticks, len(rules))
@@ -129,8 +138,12 @@ func plan(o options, rng *rand.Rand) ([]watch, []tick) {
 	for i := range ticks {
 		s := i % o.symbols
 		prices[s] = math.Round((prices[s]+[]float64{-0.5, -0.1, 0.1, 0.5}[rng.IntN(4)])*100) / 100
-		// Whole seconds, because that is what the live stream sends. One candle closes every 60 ticks of a symbol.
+		// One candle closes every 60 ticks of a symbol.
 		ticks[i] = tick{symbol: s, price: prices[s], at: start.Add(time.Duration(i/o.symbols) * time.Second)}
+		if o.mode == "live" {
+			ticks[i].at = ticks[i].at.Truncate(time.Minute)
+			ticks[i].price += float64(i/o.symbols) * 1e-8 // makes it unique
+		}
 	}
 	return rules, ticks
 }
@@ -143,7 +156,7 @@ func symbolName(mode string, i int) string {
 }
 
 // expected works out the alerts without any of the engine's code. The value is the index of the tick that fires.
-func expected(rules []watch, ticks []tick) map[firing]int {
+func expected(mode string, rules []watch, ticks []tick) map[firing]int {
 	type state struct {
 		active bool
 		rule   *watch
@@ -158,9 +171,7 @@ func expected(rules []watch, ticks []tick) map[firing]int {
 	for i, t := range ticks {
 		before, known := previous[t.symbol]
 		if !known {
-			for _, mode := range []string{"eval", "live"} {
-				symbols[t.symbol] = append(symbols[t.symbol], bySymbol[symbolName(mode, t.symbol)]...)
-			}
+			symbols[t.symbol] = bySymbol[symbolName(mode, t.symbol)]
 		}
 		for _, s := range symbols[t.symbol] {
 			var holds bool
@@ -175,7 +186,7 @@ func expected(rules []watch, ticks []tick) map[firing]int {
 				holds = known && before >= v && t.price < v
 			}
 			if holds && !s.active {
-				out[firing{s.rule.id, t.at.UnixMicro()}] = i
+				out[newFiring(mode, s.rule.id, t.at, t.price)] = i
 			}
 			s.active = holds
 		}
@@ -192,10 +203,10 @@ func check(ctx context.Context, o options, e *engine, rules []watch, ticks []tic
 	}
 	seen := map[firing]int{}
 	var extra, repeated int
-	var sinceSent, sinceReceived []time.Duration
+	var sinceSent, sinceTriggered []time.Duration
 	var finished time.Time
 	for _, a := range found {
-		k := firing{a.RuleID, a.TriggeredAt.UnixMicro()}
+		k := newFiring(o.mode, a.RuleID, a.TriggeredAt, a.Values.Price)
 		i, ok := want[k]
 		seen[k]++
 		switch {
@@ -210,8 +221,8 @@ func check(ctx context.Context, o options, e *engine, rules []watch, ticks []tic
 		if a.DetectedAt.After(finished) {
 			finished = a.DetectedAt
 		}
-		if !a.ReceivedAt.IsZero() {
-			sinceReceived = append(sinceReceived, a.DetectedAt.Sub(a.ReceivedAt))
+		if o.mode == "live" {
+			sinceTriggered = append(sinceTriggered, a.DetectedAt.Sub(a.TriggeredAt))
 		}
 	}
 	missing := 0
@@ -227,7 +238,7 @@ func check(ctx context.Context, o options, e *engine, rules []watch, ticks []tic
 	}
 	if o.kills == 0 { // a request that was sent again has no single sending time
 		printLatency("detected_at - sent by loadgen", sinceSent)
-		printLatency("detected_at - received_at", sinceReceived)
+		printLatency("detected_at - triggered_at", sinceTriggered)
 	}
 	if status, stats, err := e.call(ctx, http.MethodGet, "/stats", nil); err == nil && status == http.StatusOK {
 		fmt.Printf("the engine's own numbers: %s\n", stats)
@@ -240,8 +251,7 @@ func check(ctx context.Context, o options, e *engine, rules []watch, ticks []tic
 
 func printLatency(name string, d []time.Duration) {
 	if len(d) == 0 {
-		fmt.Printf("%s: not available, the engine gives no such time in this mode\n", name)
-		return
+		return // the times of EVAL: ticks are made up
 	}
 	slices.Sort(d)
 	at := func(p float64) time.Duration {

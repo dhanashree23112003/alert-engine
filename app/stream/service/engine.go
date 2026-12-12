@@ -242,7 +242,7 @@ func (e *Engine) record(saving time.Time, ticks int, received []time.Time) {
 	e.stats.Detection.Observe(now, latencies...)
 }
 
-// checkOrder rejects EVAL: ticks that go back in time. Live ticks are applied in the order they arrive.
+// checkOrder rejects EVAL: ticks that go back in time. For live symbols such ticks are corrections, see lane.correct.
 func checkOrder(ticks []stream.Tick, lanes map[string]*lane) error {
 	previous := map[string]time.Time{}
 	for symbol, l := range lanes {

@@ -79,9 +79,11 @@ Responses are cached in the database, so restarts do not spend the credits again
   first one the API lists: `macd`, `upper_band`.
 - A new daily rule is checked on the latest closed candle right away, like a stream rule on its first tick.
 - News rules are `{"news": {}}`, alone or inside `all` with other daily conditions. An item is fresh for 24 hours.
-- The live stream rounds tick times down to the minute. `triggered_at` keeps the tick's time as the brief asks, so
-  `detected_at` can be up to a minute later. Alerts from live ticks also have `received_at`; `detected_at - received_at` is the engine's
-  own latency.
+- The timestamp of a live price is the minute it belongs to, so it only decides the candle. `triggered_at` is the moment the price
+  arrived, and `detected_at - triggered_at` is the engine's latency. `EVAL:` ticks have exact times, which are used for both.
+- A live price for an older minute than the latest one corrects the close of that minute's candle. Indicators are computed again,
+  but no rule is checked, because it is not the current price, and the changed value does not count as a crossing.
+- An interval without ticks has no candle, for real and `EVAL:` symbols alike. The API leaves such candles out too.
 - The stream sends about one price a second, while the API's candles include every trade. Closes of live candles can therefore
   differ slightly from the API's. On the same candles the indicators are equal.
 

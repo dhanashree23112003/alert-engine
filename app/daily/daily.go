@@ -16,6 +16,8 @@ type Dataset struct {
 	Columns map[string][]Value
 	// Fields holds fundamentals, which have only a current value.
 	Fields map[string]Value
+	// Problems says why the API refused an operand, whose values are then missing.
+	Problems map[string]string
 	// Expires is when newer data may be available.
 	Expires time.Time
 }

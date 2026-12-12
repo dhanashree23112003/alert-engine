@@ -42,6 +42,11 @@ func Backtest(ctx context.Context, source Loader, r *rule.Rule, days int) ([]dai
 			if err != nil {
 				return err
 			}
+			for _, o := range r.Operands() {
+				if problem, ok := data.Problems[o.Key]; ok {
+					return rule.Invalid("backtest", "%s is not available for %s: %s", o.Key, symbol, problem)
+				}
+			}
 			// The day before the window only tells whether the condition already held.
 			from, active := len(data.Dates)-days, false
 			if from > 0 {

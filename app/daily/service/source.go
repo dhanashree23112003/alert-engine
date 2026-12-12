@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"strconv"
 	"time"
@@ -19,6 +20,7 @@ import (
 const (
 	fundamentalsTTL = 20 * time.Hour
 	newsTTL         = 15 * time.Minute
+	newsPerRequest  = "10" // the API refuses more
 	// lateCandleTTL is how soon to look again when the API does not have the latest candle yet.
 	lateCandleTTL = 30 * time.Minute
 	fetchTimeout  = 10 * time.Minute // waiting for credits can take minutes
@@ -59,7 +61,7 @@ func (s *Source) Load(ctx context.Context, p twelvedata.Priority, symbol string,
 	if err != nil {
 		return nil, err
 	}
-	d := &daily.Dataset{Symbol: symbol, Columns: map[string][]daily.Value{}, Fields: map[string]daily.Value{}, Expires: expires}
+	d := &daily.Dataset{Symbol: symbol, Columns: map[string][]daily.Value{}, Fields: map[string]daily.Value{}, Problems: map[string]string{}, Expires: expires}
 	closes := make([]daily.Value, len(price.Rows))
 	for i, r := range price.Rows {
 		closing, ok := r.Values["close"]
@@ -73,8 +75,17 @@ func (s *Source) Load(ctx context.Context, p twelvedata.Priority, symbol string,
 		case rule.KindIndicator:
 			d.Columns[o.Key], expires, err = s.indicator(ctx, p, d, o.Indicator, days)
 		case rule.KindField:
-			d.Fields[o.Key], expires, err = s.field(ctx, p, symbol, o.Field)
+			var problem string
+			if d.Fields[o.Key], problem, expires, err = s.field(ctx, p, symbol, o.Field); problem != "" {
+				d.Problems[o.Key] = problem
+			}
 		default:
+			continue
+		}
+		if twelvedata.Refused(err) {
+			// Only the comparisons that use the operand are lost, not everything about the symbol.
+			slog.Warn("the API refused an operand", "operand", o.Key, "symbol", symbol, "error", err)
+			d.Problems[o.Key] = err.Error()
 			continue
 		}
 		if err != nil {
@@ -168,23 +179,34 @@ func (s *Source) series(ctx context.Context, p twelvedata.Priority, endpoint, sy
 	})
 }
 
-func (s *Source) field(ctx context.Context, p twelvedata.Priority, symbol string, f *rule.Field) (daily.Value, time.Time, error) {
-	body, expires, err := cached(ctx, s, "fundamentals "+f.Endpoint+" "+symbol, func(ctx context.Context) (json.RawMessage, time.Time, error) {
+// fundamentals is a cached response, or the reason why there is none.
+type fundamentals struct {
+	Body    json.RawMessage
+	Problem string
+}
+
+func (s *Source) field(ctx context.Context, p twelvedata.Priority, symbol string, f *rule.Field) (daily.Value, string, time.Time, error) {
+	answer, expires, err := cached(ctx, s, "field "+f.Endpoint+" "+symbol, func(ctx context.Context) (fundamentals, time.Time, error) {
 		body, err := s.api.Get(ctx, p, f.Endpoint, url.Values{"symbol": {symbol}})
 		if twelvedata.NoData(err) {
 			// For example earnings of an ETF. That is an answer too, and worth remembering.
 			body, err = []byte("null"), nil
 		}
-		return body, s.now().Add(fundamentalsTTL), err
+		answer := fundamentals{Body: body}
+		if twelvedata.Refused(err) {
+			slog.Warn("the API refused fundamentals", "endpoint", f.Endpoint, "symbol", symbol, "error", err)
+			answer, err = fundamentals{Body: []byte("null"), Problem: err.Error()}, nil
+		}
+		return answer, s.now().Add(fundamentalsTTL), err
 	})
 	if err != nil {
-		return daily.Value{}, time.Time{}, err
+		return daily.Value{}, "", time.Time{}, err
 	}
 	var root any
-	if err := json.Unmarshal(body, &root); err != nil {
-		return daily.Value{}, time.Time{}, fmt.Errorf("decode %s: %w", f.Endpoint, err)
+	if err := json.Unmarshal(answer.Body, &root); err != nil {
+		return daily.Value{}, "", time.Time{}, fmt.Errorf("decode %s: %w", f.Endpoint, err)
 	}
-	return lookup(root, f), expires, nil
+	return lookup(root, f), answer.Problem, expires, nil
 }
 
 // lookup follows a path. It may start at the response itself, as in earnings.earnings.0.eps_actual, or inside the
@@ -229,7 +251,7 @@ func walk(node any, path []string) daily.Value {
 func (s *Source) News(ctx context.Context, p twelvedata.Priority, symbol string) ([]daily.News, error) {
 	news, _, err := cached(ctx, s, "news "+symbol, func(ctx context.Context) ([]daily.News, time.Time, error) {
 		expires := s.now().Add(newsTTL)
-		body, err := s.api.Get(ctx, p, "press_releases", url.Values{"symbol": {symbol}, "outputsize": {"20"}})
+		body, err := s.api.Get(ctx, p, "press_releases", url.Values{"symbol": {symbol}, "outputsize": {newsPerRequest}})
 		if twelvedata.NoData(err) {
 			return []daily.News{}, expires, nil
 		}

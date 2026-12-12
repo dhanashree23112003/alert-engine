@@ -33,7 +33,13 @@ func (e *APIError) Error() string { return fmt.Sprintf("twelve data error %d: %s
 // NoData reports whether the API has nothing for this symbol, as opposed to failing.
 func NoData(err error) bool {
 	var apiErr *APIError
-	return errors.As(err, &apiErr) && (apiErr.Code == http.StatusBadRequest || apiErr.Code == http.StatusNotFound)
+	return errors.As(err, &apiErr) && apiErr.Code == http.StatusNotFound
+}
+
+// Refused reports whether the API will never answer this request, because of its parameters or the plan.
+func Refused(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && (apiErr.Code == http.StatusBadRequest || apiErr.Code == http.StatusForbidden)
 }
 
 // Client calls the REST API within the credit limit.

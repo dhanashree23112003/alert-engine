@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -347,5 +349,35 @@ func TestCalendar(t *testing.T) {
 		if got := c.next(now); !got.Equal(at(tt.next)) {
 			t.Errorf("%s at %s: next close %v, want %s", tt.zone, tt.now, got.UTC(), tt.next)
 		}
+	}
+}
+
+func TestRefusedFieldDoesNotStopOtherRules(t *testing.T) {
+	f := newFixture(t)
+	f.api.closes["AAPL"] = []dayClose{{Date: day(5), Close: 10}}
+	f.api.bodies["/price_target AAPL"] = `{"code": 403, "message": "needs another plan", "status": "error"}`
+	refused := f.rule(t, `{"symbols": ["AAPL"], "condition": {"left": {"field": "price_target.price_target.high"}, "op": "gt", "right": {"value": 1}}}`)
+	f.rule(t, `{"symbols": ["AAPL"], "condition": {"left": {"price": {}}, "op": "gt", "right": {"indicator": {"name": "atr", "interval": "1day"}}}}`)
+	f.api.bodies["/atr AAPL"] = `{"meta": {"exchange_timezone": "America/New_York"}, "values": [{"datetime": "` + day(5) + `", "atr": "2"}], "status": "ok"}`
+	if got := f.check(t); len(got) != 1 {
+		t.Errorf("%d alerts, want 1 from the rule that does not need the refused field", len(got))
+	}
+	for range 2 { // the second answer comes from the cache
+		var invalid *rule.ValidationError
+		if _, err := Backtest(t.Context(), f.source, refused, 30); !errors.As(err, &invalid) || !strings.Contains(invalid.Reason, "needs another plan") {
+			t.Errorf("got %v, want the API's reason", err)
+		}
+	}
+}
+
+func TestUnknownSymbolIsNotRequestedEveryMinute(t *testing.T) {
+	f := newFixture(t)
+	f.rule(t, strings.ReplaceAll(aboveAverage, "BTC/USD", "NOPE"))
+	job, _, _ := f.checker.Next(time.Now())
+	if err := f.checker.Check(t.Context(), job); !twelvedata.NoData(err) {
+		t.Fatalf("got %v, want no data", err)
+	}
+	if _, _, ok := f.checker.Next(time.Now().Add(time.Hour)); ok {
+		t.Error("the symbol is due again within the hour")
 	}
 }

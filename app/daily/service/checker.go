@@ -117,6 +117,9 @@ func (c *Checker) Next(now time.Time) (Job, time.Duration, bool) {
 // retryDelay is when a symbol is checked again if its check fails.
 const retryDelay = time.Minute
 
+// unknownDelay is when to look again for a symbol the API does not know, so that a typo does not cost a credit a minute.
+const unknownDelay = 6 * time.Hour
+
 // Check checks a symbol's rules and schedules it for when newer data is expected.
 func (c *Checker) Check(ctx context.Context, job Job) error {
 	next, err := c.check(ctx, job)
@@ -127,8 +130,13 @@ func (c *Checker) Check(ctx context.Context, job Job) error {
 	s.running = false
 	if len(s.rules) == 0 {
 		delete(c.symbols, job.Symbol)
-	} else if err == nil && !s.due.IsZero() {
-		s.due = next
+	} else if !s.due.IsZero() { // zero if a rule was added meanwhile
+		switch {
+		case err == nil:
+			s.due = next
+		case twelvedata.NoData(err):
+			s.due = time.Now().Add(unknownDelay)
+		}
 	}
 	return err
 }

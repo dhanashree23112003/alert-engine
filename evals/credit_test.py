@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LIMIT = 610
+steal = 0
 lock, spent, refused, calls = threading.Lock(), Counter(), [], Counter()
 
 
@@ -28,6 +29,8 @@ class API(BaseHTTPRequestHandler):
         symbol = urllib.parse.parse_qs(url.query).get("symbol", [""])[0]
         minute = int(time.time()) // 60
         with lock:
+            if minute not in spent and len(spent) == 1:
+                spent[minute] += steal  # someone else was faster in the second minute
             spent[minute] += 1
             calls[url.path, symbol] += 1
             over = spent[minute] > LIMIT
@@ -56,8 +59,10 @@ def main():
     ap.add_argument("--engine", required=True)
     ap.add_argument("--symbols", type=int, default=1500)
     ap.add_argument("--users", type=int, default=300)
-    ap.add_argument("--steal", type=int, default=100, help="credits someone else spends in the second minute, to force a 429")
+    ap.add_argument("--steal", type=int, default=400, help="credits someone else spends in the second minute, to force a 429")
     a = ap.parse_args()
+    global steal
+    steal = a.steal
     api = ThreadingHTTPServer(("127.0.0.1", 0), API)
     threading.Thread(target=api.serve_forever, daemon=True).start()
     port, base = 18099, "http://127.0.0.1:18099"
@@ -73,14 +78,10 @@ def main():
             mine = [symbols[(u * 37 + k) % a.symbols] for k in range(a.symbols * 4 // a.users)]
             body = json.dumps({"symbols": mine, "condition": {"all": [price, pe]}}).encode()
             urllib.request.urlopen(urllib.request.Request(f"{base}/users/u{u}/rules", body, method="POST")).read()
-        began, stolen, want = time.time(), False, None
+        began, want = time.time(), None
         while time.time() - began < 1200:
             time.sleep(1)
             with lock:
-                minute = int(time.time()) // 60
-                if not stolen and len(spent) == 2:
-                    spent[minute] += a.steal
-                    stolen = True
                 done = len([1 for (path, _) in calls if path == "/statistics"])
                 want = want or len({s for u in range(a.users) for s in [symbols[(u * 37 + k) % a.symbols] for k in range(a.symbols * 4 // a.users)]})
             if done >= want:
@@ -89,9 +90,10 @@ def main():
         print(f"{want} symbols, {a.users} users: {sum(calls.values())} requests in {time.time() - began:.0f} s")
         print("credits by minute:", dict(sorted(spent.items())))
         repeated = sum(n - 1 for n in calls.values())
-        print(f"refused with 429: {len(refused)} (only the credits taken by someone else can cause these), requests repeated: {repeated}")
+        print(f"refused with 429: {len(refused)} (caused by the credits someone else takes in the second minute), requests repeated: {repeated}")
         by_minute = Counter(m for m, _ in refused)
-        ok = done >= want and all(n <= 16 for n in by_minute.values()) and repeated == len(refused)
+        ok = done >= want and (refused or not a.steal) and all(n <= 16 for n in by_minute.values()) and repeated == len(refused)
+        # At most the 16 requests already on their way may be refused; after that the engine must wait.
         print("PASS" if ok else "FAIL")
     finally:
         engine.kill()

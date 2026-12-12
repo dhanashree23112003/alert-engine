@@ -4,6 +4,7 @@
 //	go run ./evals/loadgen -kills 3                                       # the same, with kill -9 during the flood
 //	go run ./evals/loadgen -mode live                                     # flood the WebSocket path from a fake price stream
 //	go run ./evals/loadgen -mode live -rate 20000                         # the same at a steady rate, to measure latency
+//	go run ./evals/loadgen -mode live -rate 5000 -ticks 200000 -stall 30s # the same while the database takes no writes
 //
 // It starts its own engine on an empty database with a made-up API key, so it spends no credits and touches no real data.
 package main
@@ -27,6 +28,7 @@ type options struct {
 	rate                          int
 	seed                          uint64
 	keep                          bool
+	stall                         time.Duration
 }
 
 // watch is a rule of the test.
@@ -62,6 +64,7 @@ func main() {
 	flag.IntVar(&o.parallel, "parallel", 16, "eval: requests at the same time")
 	flag.IntVar(&o.kills, "kills", 0, "eval: how many times to kill -9 the engine during the flood")
 	flag.IntVar(&o.rate, "rate", 0, "live: ticks per second, 0 for as fast as possible")
+	flag.DurationVar(&o.stall, "stall", 0, "live: block the engine's database for this long in the middle of the flood")
 	flag.Uint64Var(&o.seed, "seed", 7, "random seed")
 	flag.BoolVar(&o.keep, "keep", false, "keep the database and the engine's log")
 	flag.Parse()
@@ -98,7 +101,7 @@ func run(ctx context.Context, o options) error {
 	want := expected(rules, ticks)
 
 	if o.mode == "live" {
-		err = floodLive(ctx, o, feed, rules, ticks)
+		err = floodLive(ctx, o, e, feed, ticks, len(rules))
 	} else {
 		err = floodEval(ctx, o, e, ticks)
 	}

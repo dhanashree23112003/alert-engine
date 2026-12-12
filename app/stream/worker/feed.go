@@ -3,10 +3,10 @@ package worker
 
 import (
 	"context"
-	"errors"
 	"hash/fnv"
 	"log/slog"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -27,8 +27,16 @@ const (
 	maxBackoff     = 5 * time.Second
 
 	dispatchers = 8
-	queueSize   = 4096
 	batchSize   = 256
+	// queueSize is how many ticks of one queue may wait while the database is slow. Together the queues hold half a
+	// million ticks in about 40 MB.
+	queueSize = 1 << 16
+	// maxWait is how long the reader waits for room in a full queue. It must stay well below silence, because the
+	// reader answers no pings meanwhile.
+	maxWait = 5 * time.Second
+	// A batch that could not be saved is tried again, so a database that is blocked for a while loses no ticks.
+	retryFor   = time.Minute
+	retryEvery = 100 * time.Millisecond
 )
 
 // Engine checks live ticks.
@@ -44,11 +52,17 @@ type Feed struct {
 	engine Engine
 	dial   func(context.Context) (*twelvedata.Socket, error)
 	queues []chan stream.Tick
+
+	maxWait, retryFor time.Duration
+
+	pending atomic.Int64 // ticks that are queued or being applied
+	dropped atomic.Int64 // ticks given up: no room in the queue, or not saved in time
+	full    atomic.Int64 // how often the reader had to wait for room
 }
 
 // NewFeed returns a feed that opens connections with dial.
 func NewFeed(engine Engine, dial func(context.Context) (*twelvedata.Socket, error)) *Feed {
-	f := &Feed{engine: engine, dial: dial, queues: make([]chan stream.Tick, dispatchers)}
+	f := &Feed{engine: engine, dial: dial, queues: make([]chan stream.Tick, dispatchers), maxWait: maxWait, retryFor: retryFor}
 	for i := range f.queues {
 		f.queues[i] = make(chan stream.Tick, queueSize)
 	}
@@ -77,6 +91,8 @@ func (f *Feed) stayConnected(ctx context.Context) {
 		}
 		started := time.Now()
 		err := f.connection(ctx)
+		// Ticks of the old connection must not be taken for the first ones of the next.
+		f.settle(ctx)
 		f.engine.Disconnected()
 		if ctx.Err() != nil {
 			return
@@ -170,12 +186,41 @@ func (f *Feed) read(ctx context.Context, socket *twelvedata.Socket, subscribed *
 			if !subscribed.has(symbol) {
 				continue
 			}
-			select {
-			case f.queue(symbol) <- stream.Tick{Symbol: symbol, Price: p.Price, Time: p.Time, Received: received}:
-			case <-ctx.Done():
-				return ctx.Err()
+			if err := f.enqueue(ctx, stream.Tick{Symbol: symbol, Price: p.Price, Time: p.Time, Received: received}); err != nil {
+				return err
 			}
 		}
+	}
+}
+
+// enqueue queues a tick. It waits for room if it has to, but not so long that the connection suffers.
+func (f *Feed) enqueue(ctx context.Context, t stream.Tick) error {
+	q := f.queue(t.Symbol)
+	f.pending.Add(1)
+	select {
+	case q <- t:
+		return nil
+	default:
+	}
+	f.full.Add(1)
+	select {
+	case q <- t:
+		return nil
+	case <-time.After(f.maxWait):
+		f.pending.Add(-1)
+		slog.Error("live tick dropped, its queue is full", "symbol", t.Symbol, "dropped", f.dropped.Add(1))
+		return nil
+	case <-ctx.Done():
+		f.pending.Add(-1)
+		slog.Error("live tick dropped, the connection ended", "symbol", t.Symbol, "dropped", f.dropped.Add(1))
+		return ctx.Err()
+	}
+}
+
+// settle waits until the queued ticks are applied, at most for maxWait.
+func (f *Feed) settle(ctx context.Context) {
+	for began := time.Now(); f.pending.Load() > 0 && time.Since(began) < f.maxWait && ctx.Err() == nil; {
+		time.Sleep(time.Millisecond)
 	}
 }
 
@@ -206,8 +251,29 @@ func (f *Feed) dispatch(ctx context.Context, queue <-chan stream.Tick) {
 				break fill
 			}
 		}
-		if err := f.engine.Apply(ctx, batch); err != nil && !errors.Is(err, context.Canceled) {
-			slog.Error("live ticks were not applied", "ticks", len(batch), "error", err)
+		f.apply(ctx, batch)
+		f.pending.Add(-int64(len(batch)))
+	}
+}
+
+// apply passes a batch to the engine. A failed batch has changed nothing, so it can be applied again. Later ticks of the
+// same symbols wait in the queue meanwhile, which keeps them in order.
+func (f *Feed) apply(ctx context.Context, batch []stream.Tick) {
+	for began := time.Now(); ; {
+		err := f.engine.Apply(ctx, batch)
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+		if time.Since(began) > f.retryFor {
+			slog.Error("live ticks dropped, they could not be saved", "ticks", len(batch),
+				"dropped", f.dropped.Add(int64(len(batch))), "error", err)
+			return
+		}
+		slog.Warn("live ticks were not saved, trying again", "ticks", len(batch), "error", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(retryEvery):
 		}
 	}
 }

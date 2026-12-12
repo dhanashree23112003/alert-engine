@@ -3,146 +3,331 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alerts</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 11l4-4 3 3 6-7' fill='none' stroke='%23128a72' stroke-width='2'/></svg>">
+<title>Market alerts</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 12l4-4 3 2 5-6' fill='none' stroke='%231f5fd1' stroke-width='2' stroke-linecap='round'/><circle cx='13' cy='4' r='2.5' fill='%23f5a800'/></svg>">
 <style>
-:root{color-scheme:light dark;--bg:#f4f6f5;--card:#fff;--ink:#17211f;--soft:#5d6b68;--line:#d9e0de;--accent:#0c7a64;--on:#fff;--tint:#e2f2ee;--bad:#b3372b;--hot:#fff4d6}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1514;--card:#182120;--ink:#e6edeb;--soft:#97a5a1;--line:#2b3836;--accent:#4cc3a7;--on:#08211b;--tint:#173630;--bad:#f08a7d;--hot:#3a3216}}
+:root{color-scheme:light dark;--bg:#e9f0f7;--card:#fff;--well:#f3f7fb;--ink:#12263a;--soft:#536779;--line:#d3dfea;--blue:#1f5fd1;--on:#fff;--tint:#e3edfd;--ring:#f5a800;--glow:#fff1cc;--good:#1b7f56;--bad:#b4322a}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1722;--card:#152332;--well:#0f1b28;--ink:#e7eff7;--soft:#9bb0c3;--line:#2a3c4f;--blue:#7fb0ff;--on:#0a1a30;--tint:#1c3454;--ring:#ffc340;--glow:#3b3115;--good:#6fd3a5;--bad:#ff9a90}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-button,input,select,textarea{font:inherit;color:inherit}
-header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card)}
-h1{font-size:17px;margin:0;margin-right:auto}h2{font-size:15px;margin:0}
-main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;max-width:1240px;margin:0 auto;padding:20px}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:12px}}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
-.col{display:grid;gap:20px;align-content:start}
-.head{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
-input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
-:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-button{border:1px solid var(--line);background:none;border-radius:7px;padding:7px 12px;cursor:pointer}
-button:hover{border-color:var(--accent)}
-button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
-button[disabled]{opacity:.5;cursor:default}
-button.small{padding:3px 9px;font-size:13px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border-radius:99px;padding:4px 11px;font-size:13px}
-.chip.on{background:var(--tint);border-color:var(--accent)}
-label.field{display:grid;gap:4px;font-size:13px;color:var(--soft)}label.field input{font-size:15px;color:var(--ink)}
-.stack{display:grid;gap:14px}
-.cond{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
-.side{display:flex;flex-wrap:wrap;gap:6px}.side select,.side input{flex:1 1 84px}.side input[type=number]{max-width:130px}
-@media(max-width:560px){.cond{grid-template-columns:minmax(0,1fr) auto}.cond>.side,.cond>select{grid-column:1}.cond>.x{grid-column:2;grid-row:1}}
-.x{border:0;color:var(--soft);padding:7px}
-.say{background:var(--tint);border-radius:8px;padding:10px 12px}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.err{color:var(--bad)}.soft{color:var(--soft);font-size:13px}
-ul{list-style:none;margin:0;padding:0}li{padding:11px 0;border-top:1px solid var(--line)}li:first-child{border-top:0;padding-top:0}
-li .top{display:flex;gap:10px;justify-content:space-between;align-items:baseline}
-li.new{background:var(--hot);margin:0 -10px;padding-inline:10px;border-radius:7px}
-.num{font-variant-numeric:tabular-nums}
-.tag{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--soft);white-space:nowrap}
-.tag.fired{border-color:var(--accent);color:var(--accent)}
-textarea{width:100%;min-height:190px;font:13px/1.5 ui-monospace,monospace}
-.scroll{max-height:560px;overflow:auto}
 [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:clamp(28px,4.4vw,42px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:20px;line-height:1.3}
+ul{list-style:none;padding:0}
+.soft{color:var(--soft)}.tiny{font-size:14px}.bad{color:var(--bad)}
+.num{font-variant-numeric:tabular-nums}
+
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:1160px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700}
+nav{display:flex;gap:4px;margin-right:auto}
+nav button{border:0;background:none;border-radius:99px;padding:8px 16px;font-weight:600;color:var(--soft)}
+nav button:hover{color:var(--ink)}
+nav [aria-current=page]{background:var(--tint);color:var(--ink)}
+.badge{background:var(--ring);color:#2b1d00;border-radius:99px;padding:1px 8px;margin-left:6px;font-size:13px}
+#status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:7px}
+#status.off{color:var(--bad)}#status.off::before{background:var(--bad)}
+details.who{position:relative}
+details.who summary{cursor:pointer;border:1px solid var(--line);border-radius:99px;padding:5px 14px;list-style:none;font-size:14px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.who summary::-webkit-details-marker{display:none}
+.pop{position:absolute;right:0;top:calc(100% + 8px);z-index:5;width:min(290px,calc(100vw - 40px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:8px;box-shadow:0 12px 32px #0b1c2f2e}
+
+main{max-width:1160px;margin:0 auto;padding:36px 20px 64px}
+.intro{max-width:640px;margin-bottom:28px;display:grid;gap:10px}
+.intro p{font-size:18px;color:var(--soft)}
+.make{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
+.steps{display:grid;gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.step-head{display:grid;grid-template-columns:32px minmax(0,1fr);gap:0 12px;margin-bottom:16px}
+.n{width:32px;height:32px;border-radius:50%;background:var(--tint);display:grid;place-items:center;font-weight:700;grid-row:span 2}
+.group{font-size:14px;font-weight:600;color:var(--soft);margin:16px 0 8px}
+.group:first-child{margin-top:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:8px}
+.tile{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;text-align:left;line-height:1.3}
+.tile b{display:block;font-weight:600}
+.tile:hover:not(:disabled){border-color:var(--blue)}
+.tile[aria-pressed=true]{border-color:var(--blue);background:var(--tint);box-shadow:inset 0 0 0 1px var(--blue)}
+.tile:disabled{opacity:.55;cursor:not-allowed}
+.ideas{grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:10px}
+@media(min-width:620px){.ideas.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.idea{padding:12px 14px;display:flex;flex-direction:column;justify-content:flex-start}
+.idea svg{display:block;width:100%;height:58px;margin-bottom:8px}
+.other{display:flex;gap:8px;margin-top:16px}
+.other input{flex:1;min-width:0}
+input,select,textarea{background:var(--well);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;min-width:0}
+::placeholder{color:var(--soft);opacity:1}
+input:hover,select:hover{border-color:var(--blue)}
+[aria-invalid=true]{border-color:var(--bad)}
+label.field{display:grid;gap:6px;font-size:14px;font-weight:600}
+label.field input{font-weight:400;font-size:16px}
+.picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.picked:empty{display:none}
+.pill{border:0;background:var(--tint);border-radius:99px;padding:5px 12px;font-size:14px}
+.btn{border:1.5px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;font-weight:600}
+.btn:hover{border-color:var(--blue)}
+.btn.small{padding:5px 11px;font-size:14px}
+.btn.go{background:var(--blue);border-color:var(--blue);color:var(--on);padding:13px 18px;font-size:17px}
+.btn.go:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:default}
+.link{border:0;background:none;padding:4px 0;color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+.fill{font-size:20px;line-height:2.5}
+.fill input,.fill select{font-size:18px;font-weight:600;background:var(--tint);border-color:var(--blue);padding:5px 10px;line-height:1.4;max-width:100%}
+.fill input{width:150px}.fill input.pct{width:84px}
+.note{margin-top:12px;color:var(--soft);font-size:15px;max-width:60ch}
+.cond{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.side{display:flex;flex-wrap:wrap;gap:8px}
+.side input{width:110px}
+.row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+textarea{width:100%;min-height:210px;font:14px/1.5 ui-monospace,monospace}
+
+.preview{position:sticky;top:20px;display:grid;gap:16px}
+.scene{background:var(--well);border-radius:12px;padding:16px 12px 8px}
+.scene svg{display:block;width:100%;height:auto}
+.scene p{text-align:center;margin-top:6px}
+.say{font-size:20px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.gap{color:var(--soft);border-bottom:2px dashed var(--line)}
+.l{fill:none;stroke:var(--blue);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.g{fill:none;stroke:var(--soft);stroke-width:1.4;stroke-dasharray:3 3;opacity:.8}
+.f{fill:var(--line)}.b{fill:var(--blue)}
+.halo{fill:var(--ring);opacity:.28}.dot{fill:var(--ring)}
+@media (prefers-reduced-motion:no-preference){
+  .scene .l{stroke-dasharray:1;animation:trace .9s ease-out both}
+  .scene .ping{transform-box:fill-box;transform-origin:center;animation:pop .4s .65s cubic-bezier(.3,1.6,.5,1) both}
+  @keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+}
+
+.lists{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:start}
+.lists h2{margin-bottom:4px}
+.items>li{padding:16px 0;border-top:1px solid var(--line);display:grid;gap:6px;overflow-wrap:anywhere}
+.items>li:first-child{border-top:0}
+.items>li.new{background:var(--glow);margin:0 -12px;padding-inline:12px;border-radius:12px;border-color:transparent}
+.state{font-size:14px;color:var(--soft)}
+.state.fired{background:var(--glow);color:var(--ink);border-radius:99px;padding:2px 10px}
+.banner{background:var(--tint);border-radius:14px;padding:16px 20px;margin-bottom:20px;display:flex;gap:12px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.empty{padding:20px 0;color:var(--soft);display:grid;gap:12px;justify-items:start}
+#alerts{max-height:640px;overflow:auto;padding:0 12px;margin:0 -12px}
+@media(max-width:920px){.make,.lists{grid-template-columns:minmax(0,1fr)}.preview{position:static}main{padding-top:24px}}
+@media(max-width:480px){.ideas{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:18px 16px}.bar,main{padding-inline:14px}nav{order:3;width:100%}nav button{flex:1;padding-inline:8px}.bar{justify-content:space-between}.pop{right:auto;left:0}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Alerts</h1>
-  <span id="status" class="soft" role="status"></span>
-  <button id="notify" class="small">Notify me on this computer</button>
-  <label class="row soft">User <input id="user" size="14" autocomplete="username" spellcheck="false"></label>
-</header>
+<header><div class="bar">
+  <span class="brand"><svg width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><path class="l" style="stroke-width:2" d="M1 12l4-4 3 2 5-6"/><circle class="dot" cx="13" cy="4" r="2.5"/></svg>Market alerts</span>
+  <nav aria-label="Pages">
+    <button id="tab-new">New alert</button>
+    <button id="tab-mine">My alerts<span id="unseen" class="badge" hidden></span></button>
+  </nav>
+  <span id="status" class="tiny soft" role="status">Connecting…</span>
+  <details class="who"><summary>Name: <span id="whoami"></span></summary>
+    <div class="pop"><label class="field">Your name<input id="user" autocomplete="username" spellcheck="false" maxlength="100"></label>
+      <p class="tiny soft">Your alerts are saved under this name. There is no password, so anyone who types the same name sees the same alerts.</p></div>
+  </details>
+</div></header>
+
 <main>
-  <div class="col">
-    <section>
-      <div class="head"><h2>New rule</h2><button id="mode" class="small">Edit as JSON</button></div>
-      <form id="form" class="stack">
-        <div id="presets" class="chips" aria-label="Start from"></div>
-        <label class="field">Symbols, separated by commas
-          <input id="symbols" list="known" required placeholder="EUR/USD, BTC/USD" spellcheck="false"></label>
+<div id="view-new">
+  <div class="intro">
+    <h1>Know the moment a market moves</h1>
+    <p>Tell us what to watch. We keep an eye on it and let you know when it happens, so you don’t have to.</p>
+  </div>
+  <form id="form" class="make" novalidate>
+    <div class="steps">
+      <section class="card" aria-labelledby="h1s">
+        <div class="step-head"><span class="n" aria-hidden="true">1</span><h2 id="h1s">What do you want to watch?</h2><p class="soft">Pick one, or a few.</p></div>
+        <div id="markets"></div>
+        <div class="other"><input id="other" list="known" aria-label="Add another market" placeholder="Something else, like Tesla or TSLA" spellcheck="false" autocomplete="off"><button type="button" id="addother" class="btn">Add</button></div>
         <datalist id="known"></datalist>
-        <div id="builder">
-          <div class="row" id="joinrow">Fire when <select id="join" aria-label="How conditions combine"><option value="all">all</option><option value="any">any</option></select> of these hold</div>
-          <div id="conds"></div>
-          <button type="button" id="add" class="small">Add a condition</button>
+        <div id="picked" class="picked"></div>
+        <p id="marketnote" class="note" role="status" hidden></p>
+      </section>
+      <section class="card" aria-labelledby="h2s">
+        <div class="step-head"><span class="n" aria-hidden="true">2</span><h2 id="h2s">What should we look out for?</h2><p class="soft">The yellow dot shows when you’d hear from us.</p></div>
+        <div id="ideas"></div>
+      </section>
+      <section class="card" aria-labelledby="h3s">
+        <div class="step-head"><span class="n" aria-hidden="true">3</span><h2 id="h3s">Fill in the details</h2><p class="soft" id="step3hint"></p></div>
+        <div id="simple"><div id="fill" class="fill"></div><p id="note" class="note"></p></div>
+        <div id="custom" hidden>
+          <div id="builder">
+            <div class="row" id="joinrow">Alert me when <select id="join" aria-label="How conditions combine"><option value="all">all</option><option value="any">any</option></select> of these are true</div>
+            <div id="conds"></div>
+            <button type="button" id="add" class="btn small" style="margin-top:12px">Add another condition</button>
+          </div>
+          <textarea id="json" aria-label="Condition as JSON" spellcheck="false" hidden></textarea>
+          <p style="margin-top:12px"><button type="button" id="mode" class="link tiny">Edit as JSON</button></p>
         </div>
-        <textarea id="json" aria-label="Condition as JSON" spellcheck="false" hidden></textarea>
-        <div class="say" id="say"></div>
-        <label class="field">Name (optional)<input id="name" maxlength="200"></label>
-        <div class="row"><button class="main" id="create">Create rule</button><span id="error" class="err" role="alert"></span></div>
-      </form>
+      </section>
+    </div>
+    <aside class="card preview" aria-label="Your alert">
+      <h2>Your alert</h2>
+      <div class="scene"><div id="scene"></div><p class="tiny soft">Example drawing, not real prices</p></div>
+      <p id="say" class="say" aria-live="polite"></p>
+      <label class="field">Give it a name (optional)<input id="name" maxlength="120" autocomplete="off"></label>
+      <p id="error" class="bad" role="alert" hidden></p>
+      <button class="btn go" id="create">Create alert</button>
+    </aside>
+  </form>
+</div>
+
+<div id="view-mine" hidden>
+  <div id="done" class="banner" role="status" hidden></div>
+  <div id="popups" class="banner" hidden><span><b>Want a pop-up when something happens?</b><br><span class="soft">It works while this page is open, even in a background tab.</span></span><button id="notify" class="btn">Turn on pop-ups</button></div>
+  <div class="lists">
+    <section class="card">
+      <div class="row between"><h2>What we’re watching <span id="rulecount" class="soft"></span></h2><input id="filter" type="search" placeholder="Search" aria-label="Search your alerts" hidden></div>
+      <ul id="rules" class="items"></ul>
     </section>
-    <section>
-      <div class="head"><h2>Active rules <span id="rulecount" class="soft"></span></h2><input id="filter" type="search" placeholder="Filter" aria-label="Filter rules"></div>
-      <ul id="rules"></ul>
+    <section class="card">
+      <div class="row between"><h2>What happened <span id="alertcount" class="soft"></span></h2><button id="showall" class="btn small" hidden>Show everything</button></div>
+      <ul id="alerts" class="items" aria-live="polite"></ul>
     </section>
   </div>
-  <div class="col">
-    <section>
-      <div class="head"><h2>Fired <span id="alertcount" class="soft"></span></h2><button id="showall" class="small" hidden>Show all rules</button></div>
-      <ul id="alerts" class="scroll" aria-live="polite"></ul>
-    </section>
-  </div>
+</div>
 </main>
+
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
-const OPS = { crosses_above: "crosses above", crosses_below: "crosses below", gt: "is above", gte: "is at or above", lt: "is below", lte: "is at or below" };
-const INTERVALS = ["1min", "5min", "15min", "30min", "1h", "1day"];
-const N = (label, key, value) => ({ label, key, value });
-// What the builder offers as a side of a comparison. Everything else can be written as JSON.
-const KINDS = {
-  value: { label: "a number", params: [N("number", "value", "")] },
-  price: { label: "price", params: [] },
-  sma: { label: "SMA", params: [N("period", "time_period", 20)], indicator: true },
-  ema: { label: "EMA", params: [N("period", "time_period", 20)], indicator: true },
-  rsi: { label: "RSI", params: [N("period", "time_period", 14)], indicator: true },
-  roc: { label: "% change (ROC)", params: [N("candles", "time_period", 10)], indicator: true },
-  macd: { label: "MACD", outputs: { macd: "line", macd_signal: "signal", macd_hist: "histogram" }, params: [], indicator: true },
-  bbands: { label: "Bollinger band", outputs: { upper_band: "upper", middle_band: "middle", lower_band: "lower" }, params: [N("period", "time_period", 20)], indicator: true },
-  field: { label: "fundamentals", params: [], field: true },
-};
-const FIELDS = {
-  "statistics.valuations_metrics.trailing_pe": "P/E ratio", "statistics.valuations_metrics.forward_pe": "Forward P/E",
-  "statistics.valuations_metrics.market_capitalization": "Market cap", "earnings.earnings.0.surprise_prc": "Latest earnings surprise %",
-  "earnings.earnings.0.eps_actual": "Latest EPS", "earnings.earnings.0.eps_estimate": "Latest EPS estimate",
-  "income_statement.income_statement.0.sales": "Latest annual sales", "income_statement.income_statement.1.sales": "Previous annual sales",
-};
+const fmt = v => typeof v === "number" ? v.toLocaleString("en-US", { maximumSignificantDigits: 10 }) : String(v);
+
+// ---- markets ----
+// [symbol, name, group]. Groups with tiles come first; "more" markets are only suggested while typing.
+const MARKETS = [
+  ["BTC/USD", "Bitcoin", "Crypto"], ["ETH/USD", "Ethereum", "Crypto"], ["SOL/USD", "Solana", "Crypto"],
+  ["AAPL", "Apple", "Stocks and funds"], ["MSFT", "Microsoft", "Stocks and funds"], ["NVDA", "Nvidia", "Stocks and funds"], ["SPY", "S&P 500 fund", "Stocks and funds"],
+  ["EUR/USD", "Euro in dollars", "Currencies"], ["GBP/USD", "Pound in dollars", "Currencies"], ["USD/JPY", "Dollar in yen", "Currencies"],
+  ["TSLA", "Tesla", "more"], ["AMZN", "Amazon", "more"], ["GOOGL", "Google", "more"], ["META", "Meta", "more"], ["NFLX", "Netflix", "more"], ["AMD", "AMD", "more"],
+  ["QQQ", "Nasdaq 100 fund", "more"], ["XRP/USD", "XRP", "more"], ["DOGE/USD", "Dogecoin", "more"], ["XAU/USD", "Gold", "more"],
+];
+const NAMES = Object.fromEntries(MARKETS.map(([s, n]) => [s, n]));
+const nameOf = s => NAMES[s] || s;
+const isStock = s => !s.includes("/") && !["SPY", "QQQ"].includes(s);
+function listOf(symbols, word = "or") {
+  const n = symbols.map(nameOf);
+  if (n.length > 4) return `${n.slice(0, 3).join(", ")} ${word} ${n.length - 3} others`;
+  return n.length > 1 ? n.slice(0, -1).join(", ") + ` ${word} ` + n.at(-1) : n[0];
+}
+// Turns what people type ("tesla", "btc") into a symbol.
+function toSymbol(text) {
+  const t = text.trim(), low = t.toLowerCase();
+  const hit = MARKETS.find(([s, n]) => s.toLowerCase() === low || n.toLowerCase() === low) || MARKETS.find(([s]) => s.endsWith("/USD") && s.slice(0, -4).toLowerCase() === low && s !== "EUR/USD" && s !== "GBP/USD");
+  return hit ? hit[0] : t.startsWith("EVAL:") ? t : t.toUpperCase();
+}
+
+// ---- conditions ----
 const price = { price: {} }, num = value => ({ value });
 const ind = (name, interval, more = {}) => ({ indicator: { name, interval, ...more } });
 const is = (left, op, right) => ({ left, op, right });
-const PRESETS = [
-  ["Price crosses a level", "EUR/USD", [is(price, "crosses_above", num(1.085))]],
-  ["RSI oversold", "BTC/USD", [is(ind("rsi", "5min", { time_period: 14 }), "crosses_below", num(30))]],
-  ["Averages cross", "ETH/USD", [is(ind("ema", "5min", { time_period: 12 }), "crosses_above", ind("ema", "5min", { time_period: 26 }))]],
-  ["Bollinger breakout", "BTC/USD", [is(price, "crosses_above", ind("bbands", "1h", { time_period: 20, output: "upper_band" }))]],
-  ["Sharp move", "BTC/USD", [is(ind("roc", "1min", { time_period: 10 }), "gt", num(1))]],
-  ["Daily trend", "AAPL, MSFT", [is(price, "crosses_above", ind("sma", "1day", { time_period: 50 }))]],
-  ["Earnings beat", "AAPL", [is({ field: "earnings.earnings.0.surprise_prc" }, "gt", num(5)), is(price, "gt", ind("sma", "1day", { time_period: 20 }))]],
-  ["Fresh news", "AAPL", { news: {} }],
-];
+const FRAMES = [["5min", "the last few hours"], ["1h", "the last few days"], ["1day", "the last few weeks"]];
 
-let conds = [], rules = [], alerts = [], only = "", asJSON = false, since = "", fresh = new Set();
-const base = () => "/users/" + encodeURIComponent($("user").value.trim());
-async function api(method, path, body) {
-  const r = await fetch(path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json" } });
-  const data = r.status === 204 ? null : await r.json();
-  if (!r.ok) throw new Error(data.error || "The server answered " + r.status);
-  return data;
+// Each drawing is made of points in a 120 by 54 box. `at` is where the alert goes off.
+const UP = { line: [[2,46],[14,40],[26,44],[40,34],[52,38],[66,28],[78,31],[90,20],[104,15],[118,8]], guides: [[[0,25],[120,25]]], at: [84.5,25] };
+const ART = {
+  up: UP, down: { ...UP, flip: true },
+  move: { line: [[2,42],[16,40],[32,43],[48,41],[64,42],[74,39],[84,23],[96,12],[108,10],[118,11]], guides: [], at: [84,23] },
+  trend: { line: [[2,16],[15,25],[30,36],[45,42],[60,41],[75,33],[90,24],[105,18],[118,11]], guides: [[[0,12],[30,24],[60,33],[90,31],[120,24]]], at: [76.5,32] },
+  rsi: { line: [[2,10],[16,16],[28,13],[42,24],[54,22],[66,36],[76,45],[88,40],[102,30],[118,24]], guides: [[[0,38],[120,38]]], at: [68.2,38] },
+  average: { line: [[2,44],[14,38],[28,45],[42,40],[56,43],[70,34],[84,24],[98,26],[118,10]], guides: [[[0,38],[40,37],[80,33],[120,27]]], at: [70,34] },
+  range: { line: [[2,32],[14,27],[28,36],[42,30],[56,35],[70,29],[82,31],[94,19],[106,13],[118,6]], guides: [[[0,20],[40,22],[80,22],[120,12]], [[0,44],[40,42],[80,42],[120,46]]], at: [94.5,18.5] },
+  earnings: { raw: '<rect class="f" x="16" y="34" width="14" height="18" rx="3"/><rect class="f" x="42" y="31" width="14" height="21" rx="3"/><rect class="f" x="68" y="33" width="14" height="19" rx="3"/><rect class="b" x="94" y="14" width="14" height="38" rx="3"/><path class="g" d="M6 26H114"/>', at: [101,12] },
+  news: { raw: '<rect class="f" x="26" y="6" width="68" height="44" rx="6"/><path class="l" pathLength="1" d="M36 18H74M36 28H84M36 38H66"/>', at: [93,8] },
+  own: { raw: '<path class="g" style="stroke-dasharray:none" d="M14 14H106M14 28H106M14 42H106"/><circle class="b" cx="42" cy="14" r="5"/><circle class="b" cx="60" cy="42" r="5"/>', at: [82,28] },
+};
+function art(key, flip) {
+  const a = ART[key], turn = !!a.flip !== !!flip, y = v => turn ? 54 - v : v;
+  const path = pts => "M" + pts.map(p => p[0] + " " + y(p[1])).join("L");
+  const body = a.raw || a.guides.map(g => `<path class="g" d="${path(g)}"/>`).join("") + `<path class="l" pathLength="1" d="${path(a.line)}"/>`;
+  const [cx, cy] = [a.at[0], a.raw ? a.at[1] : y(a.at[1])];
+  return `<svg viewBox="0 0 120 56" aria-hidden="true">${body}<g class="ping"><circle class="halo" cx="${cx}" cy="${cy}" r="7"/><circle class="dot" cx="${cx}" cy="${cy}" r="3.6"/></g></svg>`;
 }
 
-// ---- words ----
+// The ready-made alerts. `say` is the sentence after the market's name: strings, and the blanks people fill in.
+const blank = (key, label, start = "", pct = false) => ({ key, label, start, pct });
+const pick = (key, label, options) => ({ key, label, options, start: options[0][0] });
+const IDEAS = {
+  up: { title: "Goes above a price", blurb: "You set the price", group: "Most popular", say: ["goes above", blank("v", "price")],
+    note: "If it’s already above your price, we wait for it to dip below and rise past it again.", make: s => is(price, "crosses_above", num(s.v)) },
+  down: { title: "Drops below a price", blurb: "You set the price", group: "Most popular", say: ["drops below", blank("v", "price")],
+    note: "If it’s already below your price, we wait for it to climb above and drop past it again.", make: s => is(price, "crosses_below", num(s.v)) },
+  move: { title: "Moves fast", blurb: "A sudden jump or fall", group: "Most popular",
+    say: [pick("d", "direction", [["up", "jumps"], ["down", "falls"]]), "more than", blank("v", "percent", 1, true), "% within", pick("t", "time", [["1min 10", "10 minutes"], ["1min 30", "30 minutes"], ["5min 12", "1 hour"]])],
+    note: "You’ll hear once per move. After things calm down, the next big move alerts you again.",
+    make: s => { const [i, n] = s.t.split(" "); return is(ind("roc", i, { time_period: +n }), s.d === "up" ? "gt" : "lt", num(s.d === "up" ? s.v : -s.v)); } },
+  news: { title: "Is in the news", blurb: "Company announcements", group: "Most popular", stocks: true, say: ["is in the news"],
+    note: "We look for new press releases about every 15 minutes, and tell you about each one once.", make: () => ({ news: {} }) },
+  trend: { title: "Changes direction", blurb: "Starts trending up or down", group: "Trading signals",
+    say: ["starts trending", pick("d", "direction", [["up", "up"], ["down", "down"]]), "based on", pick("t", "time", FRAMES)],
+    note: "We compare a quick average of the price with a slower one. When they cross, the direction has often changed. It’s a hint, not a promise. (Traders call this an EMA 12/26 crossover.)",
+    make: s => is(ind("ema", s.t, { time_period: 12 }), s.d === "up" ? "crosses_above" : "crosses_below", ind("ema", s.t, { time_period: 26 })) },
+  rsi: { title: "Looks overdone", blurb: "Fell or rose unusually hard", group: "Trading signals", flipOn: "over",
+    say: ["looks", pick("d", "state", [["under", "oversold"], ["over", "overbought"]]), "based on", pick("t", "time", FRAMES)],
+    note: "Oversold means it fell unusually hard, and some traders expect a bounce. Overbought is the opposite. Neither is guaranteed. (This uses RSI 14, at 30 and 70.)",
+    make: s => is(ind("rsi", s.t, { time_period: 14 }), s.d === "under" ? "crosses_below" : "crosses_above", num(s.d === "under" ? 30 : 70)) },
+  average: { title: "Passes its usual price", blurb: "The average of 50 days", group: "Trading signals",
+    say: [pick("d", "direction", [["up", "rises above"], ["down", "falls below"]]), "its 50-day average price"],
+    note: "A popular way to see if the bigger trend is turning. We check once a day, using the day’s final price.",
+    make: s => is(price, s.d === "up" ? "crosses_above" : "crosses_below", ind("sma", "1day", { time_period: 50 })) },
+  range: { title: "Leaves its usual range", blurb: "Breaks out, up or down", group: "Trading signals",
+    say: ["breaks", pick("d", "direction", [["up", "above"], ["down", "below"]]), "its usual range, based on", pick("t", "time", [["1h", "the last 20 hours"], ["1day", "the last 20 days"]])],
+    note: "Prices usually stay inside a band around their average. Leaving it can be the start of a bigger move. (Traders call these Bollinger Bands.)",
+    make: s => is(price, s.d === "up" ? "crosses_above" : "crosses_below", ind("bbands", s.t, { time_period: 20, output: s.d === "up" ? "upper_band" : "lower_band" })) },
+  earnings: { title: "Beats profit forecasts", blurb: "Better results than expected", group: "Trading signals", stocks: true,
+    say: ["reports profits more than", blank("v", "percent", 5, true), "% better than expected"],
+    note: "Companies report profits every few months. If the latest report already beat forecasts by this much, you’ll hear soon after you create the alert.",
+    make: s => is({ field: "earnings.earnings.0.surprise_prc" }, "gt", num(s.v)) },
+};
+const start = idea => Object.fromEntries(idea.say.filter(p => p.key).map(p => [p.key, p.start]));
+const ideaWords = (idea, s) => idea.say.map(p => typeof p === "string" ? p : p.options ? p.options.find(o => o[0] === s[p.key])[1] : s[p.key] === "" || Number.isNaN(s[p.key]) ? "…" : fmt(s[p.key])).join(" ").replace(/ %/g, "%");
+
+// Finds the ready-made alert that a saved condition came from, so it can be described and copied in plain words.
+const canon = x => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v);
+function recognise(c) {
+  const want = canon(c), v = Math.abs(c.right?.value);
+  for (const [key, idea] of Object.entries(IDEAS)) {
+    let states = [{}];
+    for (const p of idea.say) if (p.key) states = states.flatMap(s => p.options ? p.options.map(o => ({ ...s, [p.key]: o[0] })) : [{ ...s, [p.key]: v }]);
+    const s = states.find(s => canon(idea.make(s)) === want);
+    if (s) return { key, s };
+  }
+  return null;
+}
+
+// ---- words for any condition ----
+const OPS = { crosses_above: "rises above", crosses_below: "falls below", gt: "is above", gte: "is at or above", lt: "is below", lte: "is at or below" };
+const INTERVALS = { "1min": "1 minute", "5min": "5 minutes", "15min": "15 minutes", "30min": "30 minutes", "1h": "1 hour", "1day": "1 day" };
+const N = (label, key, value) => ({ label, key, value });
+const KINDS = {
+  price: { label: "price", params: [] },
+  value: { label: "a number", params: [] },
+  sma: { label: "average price (SMA)", short: "SMA", params: [N("candles", "time_period", 20)], indicator: true },
+  ema: { label: "recent average (EMA)", short: "EMA", params: [N("candles", "time_period", 20)], indicator: true },
+  rsi: { label: "strength, 0 to 100 (RSI)", short: "RSI", params: [N("candles", "time_period", 14)], indicator: true },
+  roc: { label: "% change (ROC)", short: "% change", params: [N("candles", "time_period", 10)], indicator: true },
+  macd: { label: "momentum (MACD)", short: "MACD", outputs: { macd: "line", macd_signal: "signal", macd_hist: "histogram" }, params: [], indicator: true },
+  bbands: { label: "usual range (Bollinger)", short: "Bollinger", outputs: { upper_band: "top", middle_band: "middle", lower_band: "bottom" }, params: [N("candles", "time_period", 20)], indicator: true },
+  field: { label: "company figures", params: [], field: true },
+};
+const FIELDS = {
+  "statistics.valuations_metrics.trailing_pe": "P/E ratio", "statistics.valuations_metrics.forward_pe": "forward P/E",
+  "statistics.valuations_metrics.market_capitalization": "market value", "earnings.earnings.0.surprise_prc": "profit vs forecast (%)",
+  "earnings.earnings.0.eps_actual": "latest profit per share", "earnings.earnings.0.eps_estimate": "forecast profit per share",
+  "income_statement.income_statement.0.sales": "latest yearly sales", "income_statement.income_statement.1.sales": "previous yearly sales",
+};
 function sideWords(o) {
-  if ("value" in o) return o.value == null || Number.isNaN(o.value) ? "…" : Number(o.value).toLocaleString("en-US", { maximumFractionDigits: 10 });
+  if ("value" in o) return o.value == null || Number.isNaN(o.value) ? "…" : fmt(o.value);
   if (o.price) return "price";
   if (o.field != null) return FIELDS[o.field] || o.field;
   const i = o.indicator, k = KINDS[i.name];
-  const out = k && k.outputs ? " " + k.outputs[i.output || Object.keys(k.outputs)[0]] : "";
-  return `${k ? k.label : i.name.toUpperCase()}${out}${i.time_period ? " " + i.time_period : ""} (${i.interval})`;
+  const out = k?.outputs ? " " + (k.outputs[i.output || Object.keys(k.outputs)[0]]) : "";
+  return `${k ? k.short : i.name.toUpperCase()}${out}${i.time_period ? " " + i.time_period : ""} (${INTERVALS[i.interval] || i.interval})`;
 }
 function words(c, nested) {
   if (c.news) return "there is fresh news";
@@ -150,8 +335,97 @@ function words(c, nested) {
   const text = (c.all || c.any || []).map(x => words(x, true)).join(c.all ? " and " : " or ");
   return nested ? `(${text})` : text;
 }
+function sentence(symbols, c) {
+  const who = listOf(symbols), known = recognise(c);
+  return known ? `${who} ${ideaWords(IDEAS[known.key], known.s)}` : `${who}: ${words(c)}`;
+}
 
-// ---- builder ----
+// ---- making an alert ----
+let chosen = [], idea = "up", state = start(IDEAS.up), conds = [is(price, "crosses_above", num(NaN))], asJSON = false;
+
+function drawMarkets() {
+  const groups = [...new Set(MARKETS.map(m => m[2]))].filter(g => g !== "more");
+  $("markets").replaceChildren(...groups.flatMap(g => [el("p", { className: "group", textContent: g }),
+    el("div", { className: "tiles" }, ...MARKETS.filter(m => m[2] === g).map(([s, n]) => {
+      const b = el("button", { type: "button", className: "tile", ariaPressed: String(chosen.includes(s)) }, el("b", { textContent: n }), el("span", { className: "tiny soft", textContent: s }));
+      b.dataset.symbol = s;
+      b.onclick = () => { chosen = chosen.includes(s) ? chosen.filter(x => x !== s) : [...chosen, s]; marketsChanged(); };
+      return b;
+    }))]));
+}
+function marketsChanged() {
+  document.querySelectorAll("[data-symbol]").forEach(b => b.ariaPressed = String(chosen.includes(b.dataset.symbol)));
+  const extra = chosen.filter(s => !MARKETS.some(m => m[0] === s && m[2] !== "more"));
+  $("picked").replaceChildren(...extra.slice(0, 20).map(s => el("button", { type: "button", className: "pill", textContent: (NAMES[s] ? `${NAMES[s]} (${s})` : s) + " ✕", ariaLabel: "Remove " + nameOf(s), onclick: () => { chosen = chosen.filter(x => x !== s); marketsChanged(); } })),
+    ...(extra.length > 20 ? [el("span", { className: "tiny soft", textContent: `and ${extra.length - 20} more` })] : []));
+  const unknown = extra.filter(s => !NAMES[s] && !s.startsWith("EVAL:"));
+  $("marketnote").hidden = !unknown.length;
+  $("marketnote").textContent = `We can’t check the spelling of ${listOf(unknown, "and") || ""}. Make sure it’s the exact ticker, like TSLA for Tesla.`;
+  fail("");
+  markIdeas(); drawNote(); say();
+}
+function addOther() {
+  const found = $("other").value.split(",").filter(t => t.trim()).map(toSymbol);
+  if (!found.length) return true;
+  const odd = found.find(s => /\s/.test(s));
+  if (odd) { fail(`We don’t know “${odd.toLowerCase()}”. Type its ticker instead, like TSLA for Tesla.`, $("other")); return false; }
+  chosen = [...new Set([...chosen, ...found])]; $("other").value = ""; marketsChanged();
+  return true;
+}
+
+function drawIdeas() {
+  const card = (key, title, blurb) => {
+    const b = el("button", { type: "button", className: "tile idea", innerHTML: art(key) });
+    b.append(el("b", { textContent: title }), el("span", { className: "tiny soft", textContent: blurb }));
+    b.dataset.idea = key; b.onclick = () => choose(key);
+    return b;
+  };
+  const groups = [...new Set(Object.values(IDEAS).map(i => i.group))];
+  $("ideas").replaceChildren(...groups.flatMap((g, n) => [el("p", { className: "group", textContent: g }),
+    el("div", { className: "tiles ideas" + (n ? "" : " four") }, ...Object.entries(IDEAS).filter(([, i]) => i.group === g).map(([k, i]) => card(k, i.title, i.blurb)), n === groups.length - 1 ? card("own", "Build your own", "For experienced traders") : null)]));
+}
+const blocked = key => IDEAS[key]?.stocks && chosen.some(s => !isStock(s));
+function markIdeas() {
+  document.querySelectorAll("[data-idea]").forEach(b => {
+    const key = b.dataset.idea, off = blocked(key);
+    b.ariaPressed = String(key === idea); b.disabled = !!off && key !== idea;
+    if (IDEAS[key]) b.lastChild.textContent = off ? "Only for company stocks" : IDEAS[key].blurb;
+  });
+}
+function choose(key, s) {
+  idea = key; state = s || (IDEAS[key] ? start(IDEAS[key]) : {});
+  fail(""); markIdeas(); drawFill(); drawScene(); say();
+}
+function drawScene() {
+  const i = IDEAS[idea];
+  $("scene").innerHTML = art(idea, i && (i.flipOn ? state.d === i.flipOn : state.d === "down"));
+}
+function parseNumber(text) {
+  const t = text.trim().replace(/^\$/, "");
+  return t !== "" && /^(\d+|\d{1,3}(,\d{3})+)?(\.\d+)?$/.test(t) ? Number(t.replace(/,/g, "")) : NaN;
+}
+function drawFill() {
+  const own = idea === "own", i = IDEAS[idea];
+  $("simple").hidden = own; $("custom").hidden = !own;
+  $("step3hint").textContent = own ? "Compare prices, averages and company figures." : i.say.some(p => p.key) ? "Change the highlighted parts to suit you." : "Nothing to fill in for this one.";
+  if (own) { draw(); return; }
+  $("fill").replaceChildren("Tell me when it ", ...i.say.flatMap(p => {
+    if (typeof p === "string") return [p + " "];
+    if (p.options) return [picker(p.options, state[p.key], p.label, v => { state[p.key] = v; drawScene(); say(); }), " "];
+    const box = el("input", { id: "blank", className: p.pct ? "pct" : "", type: "text", inputMode: "decimal", autocomplete: "off", ariaLabel: p.label, placeholder: p.label, value: Number.isNaN(state[p.key]) ? "" : state[p.key] });
+    box.oninput = () => { state[p.key] = parseNumber(box.value); fail(""); say(); };
+    return [box, " "];
+  }));
+  drawNote();
+}
+function drawNote() {
+  const i = IDEAS[idea];
+  if (!i) return;
+  const priced = idea === "up" || idea === "down", quote = chosen.length === 1 && chosen[0].split("/")[1];
+  $("note").textContent = (priced && chosen.length > 1 ? `The same price is used for all ${chosen.length} markets you picked. To use different prices, make one alert for each. ` : priced && quote ? `Price in ${quote}. ` : "") + i.note;
+}
+
+// The builder for people who want full control.
 const kindOf = o => "value" in o ? "value" : o.price ? "price" : o.field != null ? "field" : o.indicator.name;
 function operand(kind, old) {
   const k = KINDS[kind];
@@ -160,7 +434,7 @@ function operand(kind, old) {
   if (k.field) return { field: Object.keys(FIELDS)[0] };
   const params = Object.fromEntries(k.params.map(p => [p.key, p.value]));
   if (k.outputs) params.output = Object.keys(k.outputs)[0];
-  return ind(kind, (old && old.indicator && old.indicator.interval) || "5min", params);
+  return ind(kind, old?.indicator?.interval || "5min", params);
 }
 function picker(options, value, label, change) {
   const s = el("select", { ariaLabel: label });
@@ -169,163 +443,265 @@ function picker(options, value, label, change) {
   return s;
 }
 function number(value, label, change) {
-  const i = el("input", { type: "number", step: "any", ariaLabel: label, placeholder: label, required: true, value: Number.isNaN(value) ? "" : value });
-  i.oninput = () => { change(i.value === "" ? NaN : Number(i.value)); say(); };
+  const i = el("input", { type: "number", step: "any", ariaLabel: label, title: label, placeholder: label, value: value == null || Number.isNaN(value) ? "" : value });
+  i.oninput = () => { change(i.value === "" ? NaN : Number(i.value)); fail(""); say(); };
   return i;
 }
 function side(c, key) {
   const o = c[key], kind = kindOf(o), k = KINDS[kind], box = el("div", { className: "side" });
-  box.append(picker(Object.entries(KINDS).map(([v, x]) => [v, x.label]), kind, key + " side", v => { c[key] = operand(v, o); draw(); }));
+  box.append(picker(Object.entries(KINDS).map(([v, x]) => [v, x.label]), kind, key === "left" ? "compare this" : "with this", v => { c[key] = operand(v, o); draw(); }));
   if (kind === "value") box.append(number(o.value, "number", v => o.value = v));
-  if (k.field) box.append(picker(Object.entries(FIELDS), o.field, "fundamental", v => { o.field = v; say(); }));
+  if (k.field) box.append(picker(Object.entries(FIELDS), o.field, "company figure", v => { o.field = v; say(); }));
   if (k.indicator) {
     const i = o.indicator;
-    if (k.outputs) box.append(picker(Object.entries(k.outputs), i.output, "line", v => { i.output = v; say(); }));
+    if (k.outputs) box.append(picker(Object.entries(k.outputs), i.output || Object.keys(k.outputs)[0], "line", v => { i.output = v; say(); }));
     for (const p of k.params) box.append(number(i[p.key], p.label, v => i[p.key] = v));
-    box.append(picker(INTERVALS.map(x => [x, x]), i.interval, "interval", v => { i.interval = v; say(); }));
+    box.append(picker(Object.entries(INTERVALS).map(([v, t]) => [v, t + " candles"]), i.interval, "candle length", v => { i.interval = v; say(); }));
   }
   return box;
 }
 function draw() {
   $("conds").replaceChildren(...conds.map((c, n) => el("div", { className: "cond" },
-    side(c, "left"), picker(Object.entries(OPS), c.op, "comparison", v => { c.op = v; say(); }), side(c, "right"),
-    el("button", { type: "button", className: "x", textContent: "✕", ariaLabel: "Remove condition", hidden: conds.length < 2, onclick: () => { conds.splice(n, 1); draw(); } }))));
+    side(c, "left"), el("div", { className: "row between" }, picker(Object.entries(OPS), c.op, "comparison", v => { c.op = v; say(); }),
+      el("button", { type: "button", className: "link tiny", textContent: "Remove", ariaLabel: "Remove condition " + (n + 1), hidden: conds.length < 2, onclick: () => { conds.splice(n, 1); draw(); } })), side(c, "right"))));
   $("joinrow").hidden = conds.length < 2;
+  $("builder").hidden = asJSON; $("json").hidden = !asJSON;
+  $("mode").textContent = asJSON ? "Back to the form" : "Edit as JSON";
   say();
 }
+// The form can show a comparison, or a flat list of them, when it knows every part.
+const simpleSide = o => o && ("value" in o || o.price || o.field in FIELDS || (KINDS[o.indicator?.name] && Object.keys(o.indicator).every(k => ["name", "interval", "output", ...KINDS[o.indicator.name].params.map(p => p.key)].includes(k)) && KINDS[o.indicator.name].params.every(p => p.key in o.indicator)));
+function toForm(c) {
+  const list = c?.left ? [c] : c?.all || c?.any;
+  if (!Array.isArray(list) || !list.length || !list.every(x => x?.op in OPS && simpleSide(x.left) && simpleSide(x.right))) return false;
+  conds = structuredClone(list); if (c.any) $("join").value = "any"; else $("join").value = "all";
+  return true;
+}
+$("mode").onclick = () => {
+  if (!asJSON) { $("json").value = JSON.stringify(condition(), null, 2); asJSON = true; }
+  else {
+    let c; try { c = JSON.parse($("json").value); } catch { fail("This isn’t valid JSON yet, so the form can’t show it.", $("json")); return; }
+    if (!toForm(c)) { fail("The form can’t show this condition. You can still create it from here.", $("json")); return; }
+    asJSON = false;
+  }
+  fail(""); draw();
+};
+$("add").onclick = () => { conds.push(is({ price: {} }, "gt", num(NaN))); draw(); };
+$("join").onchange = $("json").oninput = () => { fail(""); say(); };
+
 function condition() {
+  if (idea !== "own") return IDEAS[idea].make(state);
   if (asJSON) return JSON.parse($("json").value);
   return conds.length === 1 ? conds[0] : { [$("join").value]: conds };
 }
-const symbolList = () => $("symbols").value.split(",").map(s => s.trim()).filter(Boolean);
 function say() {
-  let text;
-  try { text = `Alert me when ${words(condition())} for ${symbolList().join(" or ") || "…"}. Once each time it happens.`; }
-  catch { text = "This is not valid JSON yet."; }
-  $("say").textContent = text;
+  const who = el("span", chosen.length ? { textContent: listOf(chosen) } : { textContent: "your pick", className: "gap" });
+  let what;
+  if (idea !== "own") what = " " + ideaWords(IDEAS[idea], state);
+  else try { what = " when " + words(condition()); } catch { what = " (the JSON isn’t finished yet)"; }
+  $("say").replaceChildren(idea === "own" ? "Tell me about " : "Tell me when ", who, what + (what.endsWith("…") ? "" : "."));
 }
-function showJSON(on) {
-  $("error").textContent = "";
-  if (on) $("json").value = JSON.stringify(asJSON ? JSON.parse($("json").value) : condition(), null, 2);
-  asJSON = on;
-  $("json").hidden = !on; $("builder").hidden = on;
-  $("mode").textContent = on ? "Use the builder" : "Edit as JSON";
-  say();
+function fail(message, where) {
+  document.querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
+  $("error").textContent = message; $("error").hidden = !message;
+  if (where) { if (where.matches("input,textarea")) where.setAttribute("aria-invalid", "true"); where.focus(); where.scrollIntoView({ block: "center", behavior: "smooth" }); }
 }
-function load(symbols, c) {
-  $("symbols").value = symbols;
-  if (Array.isArray(c)) { conds = structuredClone(c); showJSON(false); draw(); }
-  else { asJSON = false; $("json").value = JSON.stringify(c, null, 2); asJSON = true; showJSON(true); }
+// Says what is still missing, in the order of the steps. Returns the condition when all is well.
+function check() {
+  if (!addOther()) return null;
+  if (!chosen.length) return fail("First pick what to watch, in step 1.", document.querySelector("[data-symbol]"));
+  if (blocked(idea)) return fail(`“${IDEAS[idea].title}” only works for company stocks. Remove ${listOf(chosen.filter(s => !isStock(s)), "and")}, or pick something else in step 2.`, document.querySelector(`[data-idea=${idea}]`));
+  if (idea !== "own") {
+    const b = IDEAS[idea].say.find(p => p.key && !p.options);
+    if (b && !(state[b.key] > 0)) return fail(b.pct ? "Type a percentage above 0, like 2." : "Type the price you’re waiting for, like 250 or 1.08.", $("blank"));
+    return condition();
+  }
+  let c; try { c = condition(); } catch { return fail("The JSON isn’t valid yet. Check for a missing comma or bracket.", $("json")); }
+  if (!asJSON) {
+    const gap = [...$("conds").querySelectorAll("input")].find(i => i.value === "");
+    if (gap) return fail("Fill in the empty number.", gap);
+  }
+  const text = JSON.stringify(c) || "";
+  if (/"interval":"(?!1day)/.test(text) && /"interval":"1day"|"field":|"news":/.test(text)) return fail("Shorter candles can’t be mixed with 1 day candles, company figures or news. Use one kind in each alert.");
+  return c;
 }
-for (const [name, symbols, c] of PRESETS)
-  $("presets").append(el("button", { type: "button", className: "chip", textContent: name, onclick: e => {
-    document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === e.target)); load(symbols, c); } }));
-$("known").append(...["EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD", "SOL/USD", "AAPL", "MSFT", "NVDA", "SPY"].map(value => el("option", { value })));
-$("mode").onclick = () => { if (asJSON) { if (!conds.length) conds = structuredClone(PRESETS[0][2]); showJSON(false); draw(); } else showJSON(true); };
-$("add").onclick = () => { conds.push(is(price, "gt", num(NaN))); conds = structuredClone(conds); draw(); };
-$("join").onchange = $("symbols").oninput = $("json").oninput = say;
+$("addother").onclick = addOther;
+$("other").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addOther(); } };
+$("other").oninput = () => fail("");
 $("form").onsubmit = async e => {
-  e.preventDefault();
-  $("error").textContent = ""; $("create").disabled = true;
+  e.preventDefault(); fail("");
+  const c = check();
+  if (!c) return;
+  $("create").disabled = true;
+  const who = listOf(chosen, "and");
   try {
-    const c = condition(), symbols = symbolList();
-    const text = words(c);
-    const { rule_id } = await api("POST", base() + "/rules", { name: $("name").value.trim() || text.charAt(0).toUpperCase() + text.slice(1), symbols, condition: c });
-    $("name").value = "";
+    const { rule_id } = await api("POST", base() + "/rules", { name: $("name").value.trim() || sentence(chosen, c), symbols: chosen, condition: c });
+    $("name").value = ""; chosen = []; marketsChanged(); choose("up");
+    created = rule_id; only = "";
+    $("filter").value = "";
     await refresh();
-    const li = document.querySelector(`[data-rule="${rule_id}"]`);
-    if (li) { li.classList.add("new"); li.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
-  } catch (err) { $("error").textContent = err.message; }
+    $("done").replaceChildren(el("span", {}, el("b", { textContent: `All set. We’re watching ${who} for you.` }), el("br"), el("span", { className: "soft", textContent: "When it happens, it shows up under “What happened”." })), el("button", { className: "btn", textContent: "Make another", onclick: () => go("new") }));
+    $("done").hidden = false;
+    go("mine");
+  } catch (err) { fail("That didn’t work: " + err.message); }
   $("create").disabled = false;
 };
 
-// ---- lists ----
-const when = t => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString() : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); };
-const show = v => typeof v === "number" ? v.toLocaleString("en-US", { maximumSignificantDigits: 8 }) : v;
-const valueText = values => Object.entries(values).map(([k, v]) => `${k.replace(/time_period=/, "")} ${show(v)}`).join(" · ");
+// ---- my alerts ----
+let rules = [], alerts = [], only = "", since = "", fresh = new Set(), created = "", unseen = 0, loaded = false, touched = false;
+const tests = {};
+const base = () => "/users/" + encodeURIComponent($("user").value.trim());
+async function api(method, path, body) {
+  const r = await fetch(path, { method, body: body && JSON.stringify(body), headers: body && { "Content-Type": "application/json" } });
+  const data = r.status === 204 ? null : await r.json();
+  if (!r.ok) throw new Error(data.error || "the server answered " + r.status);
+  return data;
+}
+const when = t => { const d = new Date(t), at = d.toLocaleTimeString([], { timeStyle: "short" }); return d.toDateString() === new Date().toDateString() ? "today, " + at : d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " + at; };
+function valueWords(key, v) {
+  if (key === "news") return v;
+  const m = /^(\w+)\((\w+)(?:,(.*))?\)(?:\.(\w+))?$/.exec(key);
+  if (!m) return `${FIELDS[key] || key} ${fmt(v)}`;
+  const period = /time_period=(\d+)/.exec(m[3] || "");
+  return `${sideWords(ind(m[1], m[2], { ...(period && { time_period: period[1] }), ...(m[4] && { output: m[4] }) }))} ${fmt(typeof v === "number" ? Number(v.toPrecision(6)) : v)}`;
+}
+const valueText = values => { const t = Object.entries(values).map(([k, v]) => valueWords(k, v)).join(" · "); return t.charAt(0).toUpperCase() + t.slice(1); };
+
 function drawRules() {
-  const q = $("filter").value.trim().toLowerCase();
-  const shown = rules.filter(r => !q || (r.name + " " + r.symbols.join(" ")).toLowerCase().includes(q));
-  $("rulecount").textContent = rules.length || "";
-  const fired = {};
+  const q = $("filter").value.trim().toLowerCase(), fired = {};
   for (const a of alerts) (fired[a.rule_id] ||= []).push(a);
+  const shown = rules.filter(r => !q || [r.name, ...r.symbols, ...r.symbols.map(nameOf)].join(" ").toLowerCase().includes(q));
+  $("rulecount").textContent = rules.length || ""; $("filter").hidden = rules.length < 6;
   $("rules").replaceChildren(...shown.slice().reverse().slice(0, 200).map(r => {
-    const mine = fired[r.rule_id] || [], result = el("div", { className: "soft" });
-    const text = words(r.condition);
-    const li = el("li", {},
-      el("div", { className: "top" }, el("strong", { textContent: r.name || text }),
-        el("span", { className: "tag" + (mine.length ? " fired" : ""), textContent: mine.length ? `fired ${mine.length}×, last ${when(mine.at(-1).detected_at)}` : "waiting" })),
-      r.name && r.name.toLowerCase() !== text.toLowerCase() ? el("div", { textContent: text }) : null,
-      el("div", { className: "row", style: "margin-top:6px" },
-        el("span", { className: "soft", textContent: `${r.symbols.join(", ")} · on ${r.checked_on === "ticks" ? "every tick" : "daily candles"}` }),
-        el("button", { className: "small", textContent: "Last 30 days", title: "When it would have fired on daily candles", hidden: !testable(r), onclick: () => backtest(r, result) }),
-        el("button", { className: "small", textContent: "Alerts", hidden: !mine.length, onclick: () => { only = r.rule_id; drawAlerts(); } }),
-        el("button", { className: "small", textContent: "Copy", onclick: () => { load(r.symbols.join(", "), r.condition.left ? [r.condition] : r.condition); scrollTo({ top: 0, behavior: "smooth" }); } }),
-        el("button", { className: "small", textContent: "Delete", onclick: () => remove(r) })), result);
-    li.dataset.rule = r.rule_id;
-    return li;
+    const mine = fired[r.rule_id] || [], text = sentence(r.symbols, r.condition), named = r.name && r.name !== text;
+    return el("li", { className: r.rule_id === created ? "new" : "" },
+      el("b", { textContent: named ? r.name : text }), named ? el("span", { textContent: text }) : null,
+      el("div", { className: "row" }, el("span", { className: "state" + (mine.length ? " fired" : ""), textContent: mine.length ? `Happened ${mine.length === 1 ? "once" : mine.length + " times"}, last ${when(mine.at(-1).detected_at)}` : "Hasn’t happened yet" }),
+        el("span", { className: "tiny soft", textContent: r.checked_on === "ticks" ? "Checked at every price change" : r.condition.news ? "Checked about every 15 minutes" : "Checked once a day" })),
+      el("div", { className: "row" },
+        el("button", { className: "btn small", textContent: "See what happened", hidden: !mine.length, onclick: () => { only = r.rule_id; drawAlerts(); $("alerts").scrollIntoView({ block: "nearest", behavior: "smooth" }); } }),
+        el("button", { className: "btn small", textContent: "Test on past 30 days", hidden: !testable(r), onclick: () => backtest(r) }),
+        el("button", { className: "btn small", textContent: "Copy", title: "Start a new alert from this one", onclick: () => copy(r) }),
+        el("button", { className: "btn small", textContent: "Delete", onclick: () => remove(r) })),
+      tests[r.rule_id] ? el("p", { className: "tiny", role: "status", textContent: tests[r.rule_id] }) : null);
   }));
-  if (!shown.length) $("rules").append(el("li", { className: "soft", textContent: rules.length ? "No rule matches the filter." : "No rules yet. Pick a starting point above and press Create rule." }));
-  else if (shown.length > 200) $("rules").append(el("li", { className: "soft", textContent: `${shown.length - 200} older rules are hidden. Use the filter to find them.` }));
+  if (!rules.length) $("rules").append(el("li", { className: "empty" }, loaded ? "Nothing yet. Your first alert takes less than a minute." : "Loading…", loaded ? el("button", { className: "btn go", textContent: "Create an alert", onclick: () => go("new") }) : null));
+  else if (!shown.length) $("rules").append(el("li", { className: "empty", textContent: "No alert matches your search." }));
+  else if (shown.length > 200) $("rules").append(el("li", { className: "empty", textContent: `${shown.length - 200} older alerts are hidden. Search to find them.` }));
 }
-// Backtests run on daily candles, so they fit rules on price, 1day indicators and fundamentals.
+// Tests run on daily prices, so they fit alerts on price, 1 day candles and company figures.
 const testable = r => !/"news":|"interval":"(?!1day)/.test(JSON.stringify(r.condition)) && !r.symbols.some(s => s.startsWith("EVAL:"));
-async function remove(r) {
-  if (!confirm(`Delete “${r.name || words(r.condition)}”? Its past alerts stay.`)) return;
-  try { await api("DELETE", `${base()}/rules/${r.rule_id}`); await refresh(); } catch (e) { $("status").textContent = e.message; }
+function copy(r) {
+  chosen = [...r.symbols];
+  const known = recognise(r.condition);
+  if (!known) { asJSON = !toForm(r.condition); if (asJSON) $("json").value = JSON.stringify(r.condition, null, 2); }
+  choose(known ? known.key : "own", known?.s); marketsChanged(); go("new");
 }
-async function backtest(r, out) {
-  out.textContent = "Checking the last 30 trading days…";
+async function remove(r) {
+  if (!confirm(`Stop watching and delete “${r.name || sentence(r.symbols, r.condition)}”?\n\nWhat already happened stays in your list.`)) return;
+  try { await api("DELETE", `${base()}/rules/${r.rule_id}`); $("done").hidden = true; await refresh(); }
+  catch (e) { tests[r.rule_id] = "Couldn’t delete it: " + e.message; drawRules(); }
+}
+async function backtest(r) {
+  const note = t => { tests[r.rule_id] = t; drawRules(); };
+  note("Checking the last 30 trading days…");
   try {
-    const { alerts } = await api("GET", `${base()}/rules/${r.rule_id}/backtest?days=30`);
-    out.textContent = alerts.length ? `Would have fired ${alerts.length}× on daily candles: ` + alerts.map(a => (r.symbols.length > 1 ? a.symbol + " " : "") + a.triggered_at).join(", ") : "Would not have fired in the last 30 trading days.";
-  } catch (e) { out.textContent = e.message; }
+    const { alerts: hits } = await api("GET", `${base()}/rules/${r.rule_id}/backtest?days=30`);
+    const day = t => new Date(t.slice(0, 10) + "T12:00").toLocaleDateString([], { day: "numeric", month: "short" });
+    note(hits.length ? `Using daily closing prices, this would have happened ${hits.length === 1 ? "once" : hits.length + " times"}: ${hits.slice(0, 12).map(a => (r.symbols.length > 1 ? nameOf(a.symbol) + " " : "") + day(a.triggered_at)).join(", ")}${hits.length > 12 ? " and more" : ""}.` : "Using daily closing prices, this wouldn’t have happened in the last 30 trading days.");
+  } catch (e) { note("Couldn’t check the past: " + e.message); }
 }
 function drawAlerts() {
-  const names = Object.fromEntries(rules.map(r => [r.rule_id, r.name || words(r.condition)]));
+  const byID = Object.fromEntries(rules.map(r => [r.rule_id, r]));
   const shown = only ? alerts.filter(a => a.rule_id === only) : alerts;
-  $("showall").hidden = !only;
-  $("alertcount").textContent = shown.length || "";
-  $("alerts").replaceChildren(...shown.slice(-200).reverse().map(a => el("li", { className: fresh.has(a.alert_id) ? "new" : "" },
-    el("div", { className: "top" }, el("strong", { textContent: a.symbol }), el("time", { className: "soft num", dateTime: a.detected_at, textContent: when(a.detected_at) })),
-    el("div", { textContent: names[a.rule_id] || "Deleted rule" }), el("div", { className: "soft num", textContent: valueText(a.values) }))));
-  if (!shown.length) $("alerts").append(el("li", { className: "soft", textContent: "Nothing has fired yet. New alerts appear here by themselves." }));
+  $("showall").hidden = !only; $("alertcount").textContent = shown.length || "";
+  $("alerts").replaceChildren(...shown.slice(-200).reverse().map(a => {
+    const r = byID[a.rule_id];
+    return el("li", { className: fresh.has(a.alert_id) ? "new" : "" },
+      el("time", { className: "tiny soft num", dateTime: a.detected_at, textContent: when(a.detected_at) }),
+      el("b", { textContent: r ? sentence([a.symbol], r.condition) : nameOf(a.symbol) + " (deleted alert)" }),
+      el("span", { className: "tiny soft num", textContent: valueText(a.values) }));
+  }));
+  if (!shown.length) $("alerts").append(el("li", { className: "empty", textContent: "Nothing has happened yet. New events appear here on their own, no need to refresh." }));
 }
 $("showall").onclick = () => { only = ""; drawAlerts(); };
 $("filter").oninput = drawRules;
 
-let running = 0;
+let running = 0, stale = true;
 async function refresh(full = true) {
   const run = ++running, path = base();
-  if (path === "/users/") { $("status").textContent = "Enter a user name to begin."; return; }
+  // A newer poll may overtake a full refresh, so it has to fetch the rules in its place.
+  stale ||= full;
+  if (path === "/users/") return status("Enter your name to begin", true);
   try {
-    const [r, a] = await Promise.all([full ? api("GET", path + "/rules") : null, api("GET", path + "/alerts" + (since ? "?since=" + encodeURIComponent(since) : ""))]);
+    const [r, a] = await Promise.all([stale ? api("GET", path + "/rules") : null, api("GET", path + "/alerts" + (since ? "?since=" + encodeURIComponent(since) : ""))]);
     if (run !== running || path !== base()) return;
-    if (r) rules = r.rules;
-    const known = new Set(alerts.map(x => x.alert_id)), added = a.alerts.filter(x => !known.has(x.alert_id));
-    const first = !since;
+    if (r) { rules = r.rules; stale = false; }
+    const known = new Set(alerts.map(x => x.alert_id)), added = a.alerts.filter(x => !known.has(x.alert_id)), first = !since;
     alerts.push(...added);
     if (added.length) since = added.at(-1).detected_at;
     else if (first) since = "1970-01-01T00:00:00Z";
-    if (!first && added.length) { fresh = new Set(added.map(x => x.alert_id)); announce(added); }
-    if (full || added.length) { drawRules(); drawAlerts(); }
-    $("status").textContent = "Live";
-  } catch (e) { $("status").textContent = "Connection lost, trying again: " + e.message; }
+    if (!first && added.length) {
+      fresh = new Set(added.map(x => x.alert_id)); announce(added);
+      if ($("view-mine").hidden) { unseen += added.length; badge(); }
+    }
+    const opening = !loaded; loaded = true;
+    if (r || added.length) { drawRules(); drawAlerts(); }
+    if (opening && !touched && !location.hash && rules.length) go("mine", "replaceState");
+    status("Connected");
+  } catch { if (run === running) status("Can’t connect, trying again…", true); }
 }
+function status(text, off = false) {
+  if ($("status").textContent !== text) $("status").textContent = text;
+  $("status").classList.toggle("off", off);
+}
+
+// ---- pop-ups ----
+const canPop = () => "Notification" in window && Notification.permission === "granted";
 function announce(added) {
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (!canPop()) return;
   for (const a of added.slice(-3)) {
     const r = rules.find(x => x.rule_id === a.rule_id);
-    new Notification(`${a.symbol}: ${r ? r.name : "alert"}`, { body: valueText(a.values), tag: a.alert_id });
+    new Notification(r ? sentence([a.symbol], r.condition) : nameOf(a.symbol), { body: valueText(a.values), tag: a.alert_id });
   }
 }
-$("notify").hidden = !("Notification" in window) || Notification.permission !== "default";
-$("notify").onclick = async () => { await Notification.requestPermission(); $("notify").hidden = true; };
+const offerPopups = () => $("popups").hidden = !("Notification" in window) || Notification.permission !== "default" || !rules.length;
+$("notify").onclick = async () => { await Notification.requestPermission(); offerPopups(); };
+
+// ---- pages ----
+function badge() { $("unseen").textContent = unseen; $("unseen").hidden = !unseen; document.title = (unseen ? `(${unseen}) ` : "") + "Market alerts"; }
+function go(view, how = "pushState") {
+  touched = true;
+  const mine = view === "mine";
+  $("view-new").hidden = mine; $("view-mine").hidden = !mine;
+  $("tab-new").toggleAttribute("aria-current", false); $("tab-mine").toggleAttribute("aria-current", false);
+  $(mine ? "tab-mine" : "tab-new").setAttribute("aria-current", "page");
+  if (mine) { unseen = 0; badge(); offerPopups(); } else { $("done").hidden = true; created = ""; drawRules(); }
+  if (how && location.hash !== "#" + view) history[how](null, "", "#" + view);
+  scrollTo(0, 0);
+}
+$("tab-new").onclick = () => go("new");
+$("tab-mine").onclick = () => go("mine");
+addEventListener("popstate", () => go(location.hash === "#mine" ? "mine" : "new", ""));
+
 $("user").value = new URLSearchParams(location.search).get("user") || localStorage.getItem("user") || "trader";
-$("user").onchange = () => { localStorage.setItem("user", $("user").value.trim()); rules = []; alerts = []; since = ""; only = ""; drawRules(); drawAlerts(); refresh(); };
-document.querySelector(".chip").click();
-drawRules(); drawAlerts(); refresh();
-setInterval(() => { if (!document.hidden) refresh(false); }, 1500);
+$("whoami").textContent = $("user").value;
+$("user").onchange = () => {
+  localStorage.setItem("user", $("user").value.trim()); $("whoami").textContent = $("user").value.trim() || "none";
+  rules = []; alerts = []; since = only = created = ""; unseen = 0; loaded = false; $("done").hidden = true;
+  badge(); drawRules(); drawAlerts(); refresh().then(offerPopups);
+};
+addEventListener("click", e => { const w = document.querySelector("details.who"); if (w.open && !w.contains(e.target)) w.open = false; });
+
+$("known").append(...MARKETS.map(([s, n]) => el("option", { value: n, label: s })));
+drawMarkets(); drawIdeas(); choose("up"); drawRules(); drawAlerts();
+if (location.hash === "#mine" || location.hash === "#new") go(location.hash.slice(1));
+else $("tab-new").setAttribute("aria-current", "page");
+refresh().then(offerPopups);
+$("form").addEventListener("input", () => touched = true);
+$("form").addEventListener("click", () => touched = true);
+// A background tab keeps checking only if it can show pop-ups.
+setInterval(() => { if (!document.hidden || canPop()) refresh(false); }, 1500);
 </script>
 </body>
 </html>

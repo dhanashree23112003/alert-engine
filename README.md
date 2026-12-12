@@ -30,7 +30,7 @@ dies; the container uses that, because Linux ignores `kill -9` sent to a contain
 | 2 Stream | done | public evals, `evals/run_tick_evals.py` |
 | 3 Restart | done | public evals and `run_tick_evals.py` across `kill -9` |
 | 4 Indicators on the stream | done | `evals/check_live_indicators.py` compares live values with the API; unit test on recorded API values |
-| 5 Scale | done up to 5000 rules | `evals/load_test.py` |
+| 5 Scale | done up to 5000 rules | `evals/load_test.py`, `evals/loadgen` |
 | 6 Fundamentals | done | public evals |
 | 7 Credit limit | done | `evals/credit_test.py`, a fake API with a 610-credit limit |
 | 8 News and earnings | done | unit tests with a fake API, and real press releases on the live server |
@@ -57,6 +57,11 @@ check, and fires only when that turns from false to true. The alert and the new 
 transaction, so a crash leaves either both or neither. If a write fails, the lane's memory is thrown away and read back from
 the database. After a gap in the stream, rules whose indicators miss candles wait for `/time_series` instead of seeing a
 false condition, which would make them fire again. News alerts have a unique key per rule, symbol and item.
+
+**What happens under load.** Live ticks wait in 8 queues, and a symbol always uses the same one, which keeps its ticks in order.
+Whatever has queued up, at most 4096 ticks, is saved in one transaction, so under load commits get bigger, not more. Every
+tick is still checked. If the database takes no writes, the batch is tried again for a minute. If a queue stays full for 5
+seconds, the tick is dropped, counted and logged. `GET /stats` shows the queues, batch sizes, latencies and dropped ticks.
 
 **How credits are spent.** One client makes every REST call and counts credits per clock minute, up to 600 of the 610. It
 corrects its count from the `api-credits-used` header, so a restart in the middle of a minute is safe. Scheduled work leaves a
@@ -90,7 +95,10 @@ Responses are cached in the database, so restarts do not spend the credits again
 ## Checks
 
     python3 evals/run_evals.py --cases evals/public_cases.json --url $URL
+    python3 evals/run_own_evals.py                      # random daily rules, validation, fundamentals, news, kill -9; fake API, no credits
     python3 evals/run_tick_evals.py --url $URL          # exact alerts against an independent reference
     python3 evals/load_test.py --url $URL               # 5000 rules, 100000 ticks, exact alert count
+    go build -o alert-engine . && go run ./evals/loadgen               # floods a local engine, checks every alert; see -help
+    go run ./evals/loadgen -kills 3                     # the same across kill -9; -mode live floods the WebSocket path
     TWELVEDATA_API_KEY=... python3 evals/check_live_indicators.py --url $URL
     python3 evals/credit_test.py --engine ./alert-engine               # takes a few minutes

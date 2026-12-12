@@ -12,6 +12,7 @@ import (
 	"alert-engine/app/candle"
 	"alert-engine/app/rule"
 	"alert-engine/app/stream"
+	"alert-engine/app/stream/stats"
 )
 
 // Repository saves and loads symbol states.
@@ -23,7 +24,8 @@ type Repository interface {
 
 // Engine keeps one lane per symbol. A tick locks only its own symbol and checks only the rules for it.
 type Engine struct {
-	repo Repository
+	repo  Repository
+	stats stats.Stats
 
 	mu      sync.Mutex
 	lanes   map[string]*lane
@@ -43,6 +45,9 @@ func New(repo Repository) *Engine {
 		warmups: make(chan stream.Warmup, maxWarmups),
 	}
 }
+
+// Stats returns the engine's live numbers.
+func (e *Engine) Stats() *stats.Stats { return &e.stats }
 
 // Changed signals that LiveSymbols may return something new.
 func (e *Engine) Changed() <-chan struct{} { return e.changed }
@@ -168,7 +173,8 @@ func (e *Engine) Remove(r *rule.Rule) {
 // and changes back within a batch is not written.
 type changeSet struct {
 	stream.Changes
-	states map[*watched]string
+	states   map[*watched]string
+	received []time.Time // for each alert, when its tick arrived
 }
 
 // Apply processes ticks of any symbols in order and saves the outcome in one transaction.
@@ -207,6 +213,7 @@ func (e *Engine) Apply(ctx context.Context, ticks []stream.Tick) error {
 	for w, symbol := range changes.states {
 		changes.States = append(changes.States, stream.RuleState{RuleID: w.rule.ID, Symbol: symbol, Active: w.active})
 	}
+	saving := time.Now()
 	if err := e.repo.Save(ctx, changes.Changes); err != nil {
 		// Nothing was saved, so memory is ahead of the database. Read it again before the next tick.
 		for _, l := range lanes {
@@ -214,10 +221,25 @@ func (e *Engine) Apply(ctx context.Context, ticks []stream.Tick) error {
 		}
 		return fmt.Errorf("save ticks: %w", err)
 	}
+	e.record(saving, len(ticks), changes.received)
 	for _, l := range lanes {
 		e.requestWarmups(l)
 	}
 	return nil
+}
+
+// record updates the live numbers after a save.
+func (e *Engine) record(saving time.Time, ticks int, received []time.Time) {
+	now := time.Now()
+	e.stats.Saved(now, ticks, len(received))
+	e.stats.Commit.Observe(now, now.Sub(saving))
+	latencies := make([]time.Duration, 0, len(received))
+	for _, at := range received {
+		if !at.IsZero() {
+			latencies = append(latencies, now.Sub(at))
+		}
+	}
+	e.stats.Detection.Observe(now, latencies...)
 }
 
 // checkOrder rejects EVAL: ticks that go back in time. Live ticks are applied in the order they arrive.

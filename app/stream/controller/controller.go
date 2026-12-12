@@ -15,6 +15,7 @@ import (
 	"alert-engine/app/httpserver"
 	"alert-engine/app/rule"
 	"alert-engine/app/stream"
+	"alert-engine/app/stream/stats"
 )
 
 // maxBody is room for over 100000 ticks. Anyone can call this endpoint, so it must not be able to fill the memory.
@@ -23,6 +24,7 @@ const maxBody = 16 << 20
 // Engine checks ticks against rules.
 type Engine interface {
 	Apply(ctx context.Context, ticks []stream.Tick) error
+	Stats() *stats.Stats
 }
 
 // Register adds the route. It is public, as the brief asks; it only reaches EVAL: symbols.
@@ -39,6 +41,7 @@ type request struct {
 }
 
 func ticks(c *gin.Context, engine Engine) {
+	received := time.Now()
 	var in request
 	if err := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)).Decode(&in); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -49,8 +52,9 @@ func ticks(c *gin.Context, engine Engine) {
 		httpserver.BadRequest(c, `body: must be {"ticks": [{"symbol", "price", "timestamp"}]}: `+err.Error())
 		return
 	}
-	batch, err := in.parse()
+	batch, err := in.parse(received)
 	if err == nil && len(batch) > 0 {
+		engine.Stats().Received.Add(int64(len(batch)))
 		err = engine.Apply(c.Request.Context(), batch)
 	}
 	if err != nil {
@@ -60,7 +64,7 @@ func ticks(c *gin.Context, engine Engine) {
 	c.JSON(http.StatusOK, gin.H{"accepted": len(batch)})
 }
 
-func (r request) parse() ([]stream.Tick, error) {
+func (r request) parse(received time.Time) ([]stream.Tick, error) {
 	if r.Ticks == nil {
 		return nil, rule.Invalid("ticks", "is required and must be an array")
 	}
@@ -77,7 +81,7 @@ func (r request) parse() ([]stream.Tick, error) {
 		if err != nil {
 			return nil, rule.Invalid(at+".timestamp", "%q must be an RFC 3339 time, for example 2026-12-12T15:00:00.120Z", t.Timestamp)
 		}
-		out[i] = stream.Tick{Symbol: t.Symbol, Price: *t.Price, Time: when.UTC()}
+		out[i] = stream.Tick{Symbol: t.Symbol, Price: *t.Price, Time: when.UTC(), Received: received}
 	}
 	return out, nil
 }

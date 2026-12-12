@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"net/http"
 	"os"
 	"slices"
 	"time"
@@ -25,7 +26,7 @@ type options struct {
 	mode, engine                  string
 	rules, symbols, users         int
 	ticks, batch, parallel, kills int
-	rate                          int
+	rate, drops                   int
 	seed                          uint64
 	keep                          bool
 	stall                         time.Duration
@@ -64,6 +65,7 @@ func main() {
 	flag.IntVar(&o.parallel, "parallel", 16, "eval: requests at the same time")
 	flag.IntVar(&o.kills, "kills", 0, "eval: how many times to kill -9 the engine during the flood")
 	flag.IntVar(&o.rate, "rate", 0, "live: ticks per second, 0 for as fast as possible")
+	flag.IntVar(&o.drops, "drops", 0, "live: how many times to close the connection during the flood")
 	flag.DurationVar(&o.stall, "stall", 0, "live: block the engine's database for this long in the middle of the flood")
 	flag.Uint64Var(&o.seed, "seed", 7, "random seed")
 	flag.BoolVar(&o.keep, "keep", false, "keep the database and the engine's log")
@@ -226,6 +228,9 @@ func check(ctx context.Context, o options, e *engine, rules []watch, ticks []tic
 	if o.kills == 0 { // a request that was sent again has no single sending time
 		printLatency("detected_at - sent by loadgen", sinceSent)
 		printLatency("detected_at - received_at", sinceReceived)
+	}
+	if status, stats, err := e.call(ctx, http.MethodGet, "/stats", nil); err == nil && status == http.StatusOK {
+		fmt.Printf("the engine's own numbers: %s\n", stats)
 	}
 	if missing+repeated+extra > 0 {
 		return errors.New("the alerts are wrong")

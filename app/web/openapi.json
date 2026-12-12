@@ -447,6 +447,140 @@
     }
    }
   },
+  "/stats": {
+   "get": {
+    "operationId": "stats",
+    "summary": "Live numbers of the stream engine, counted from the start of the process",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "uptime_seconds": {
+           "type": "integer",
+           "description": "Since the start of the process."
+          },
+          "ticks_received": {
+           "type": "integer",
+           "description": "Over the WebSocket and POST /eval/ticks."
+          },
+          "ticks_applied": {
+           "type": "integer",
+           "description": "Checked against the rules and saved."
+          },
+          "ticks_dropped": {
+           "type": "integer",
+           "description": "Live ticks given up because a queue stayed full or the database took no writes."
+          },
+          "ticks_per_second": {
+           "type": "number",
+           "description": "Applied ticks, average of the last 5 seconds."
+          },
+          "alerts_fired": {
+           "type": "integer",
+           "description": "By ticks. Daily rules are not included."
+          },
+          "detection_ms": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "description": "From the arrival of a tick until its alert is saved. In milliseconds, over the latest 30 to 60 seconds with activity; null before the first.",
+           "properties": {
+            "p50": {
+             "type": "number"
+            },
+            "p99": {
+             "type": "number"
+            },
+            "max": {
+             "type": "number"
+            },
+            "count": {
+             "type": "number"
+            }
+           }
+          },
+          "commit_ms": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "description": "From handing a batch to the database until it is saved. In milliseconds, over the latest 30 to 60 seconds with activity; null before the first.",
+           "properties": {
+            "p50": {
+             "type": "number"
+            },
+            "p99": {
+             "type": "number"
+            },
+            "max": {
+             "type": "number"
+            },
+            "count": {
+             "type": "number"
+            }
+           }
+          },
+          "batch_size": {
+           "type": "integer",
+           "description": "Ticks in the latest transaction."
+          },
+          "max_batch_size": {
+           "type": "integer",
+           "description": "Ticks in the biggest transaction."
+          },
+          "queue_depths": {
+           "type": "array",
+           "items": {
+            "type": "integer"
+           },
+           "description": "Live ticks waiting in each queue."
+          },
+          "queue_capacity": {
+           "type": "integer",
+           "description": "Of one queue."
+          },
+          "queue_full_waits": {
+           "type": "integer",
+           "description": "How often the WebSocket reader had to wait for room."
+          },
+          "websocket": {
+           "type": "object",
+           "properties": {
+            "state": {
+             "type": "string",
+             "enum": [
+              "connected",
+              "connecting",
+              "idle",
+              "off"
+             ],
+             "description": "idle: no rule needs live prices. off: no API key."
+            },
+            "connections": {
+             "type": "integer",
+             "description": "Connections made so far."
+            },
+            "last_tick_age_seconds": {
+             "type": [
+              "number",
+              "null"
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/health": {
    "get": {
     "operationId": "health",

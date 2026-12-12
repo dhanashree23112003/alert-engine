@@ -13,8 +13,17 @@ type Tick struct {
 	Symbol string
 	Price  float64
 	Time   time.Time
-	// Received is when a live tick arrived. It is zero for EVAL: ticks.
+	// Received is when the tick arrived.
 	Received time.Time
+}
+
+// FeedStatus describes the live price stream.
+type FeedStatus struct {
+	State       string // connected, connecting, idle without live symbols, or off without an API key
+	Connections int64
+	LastTick    time.Time // when the latest live tick arrived, or zero
+	Depths      []int     // ticks waiting in each queue
+	Capacity    int       // of one queue
 }
 
 // State is everything saved about a symbol.

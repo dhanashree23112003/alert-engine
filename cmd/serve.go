@@ -84,15 +84,17 @@ func serve(ctx context.Context, cfg config) error {
 	dailycontroller.Register(router, rules, source)
 	streamcontroller.Register(router, engine)
 	web.Register(router)
+	// Without an API key the feed is not started and reports that it is off.
+	feed := streamworker.NewFeed(engine, func(ctx context.Context) (*twelvedata.Socket, error) {
+		return twelvedata.Dial(ctx, cfg.streamURL, cfg.apiKey)
+	})
+	streamcontroller.RegisterStats(router, engine.Stats(), feed)
 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error { return httpserver.Run(ctx, cfg.addr, router) })
 	if cfg.apiKey == "" {
 		slog.Warn("TWELVEDATA_API_KEY is not set, so only EVAL: symbols work")
 	} else {
-		feed := streamworker.NewFeed(engine, func(ctx context.Context) (*twelvedata.Socket, error) {
-			return twelvedata.Dial(ctx, cfg.streamURL, cfg.apiKey)
-		})
 		group.Go(func() error { return feed.Run(ctx) })
 		group.Go(func() error { return streamworker.NewWarmup(engine, api).Run(ctx) })
 		group.Go(func() error { return dailyworker.New(checker, dailyRepo).Run(ctx) })

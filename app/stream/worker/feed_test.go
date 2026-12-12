@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"alert-engine/app/stream"
+	"alert-engine/app/stream/stats"
 )
 
 // recorder is an engine that fails a number of times first.
@@ -17,6 +18,7 @@ type recorder struct {
 	mu     sync.Mutex
 	fail   int
 	prices []float64
+	stats  stats.Stats
 }
 
 func (r *recorder) Apply(_ context.Context, ticks []stream.Tick) error {
@@ -35,6 +37,7 @@ func (r *recorder) Apply(_ context.Context, ticks []stream.Tick) error {
 func (r *recorder) LiveSymbols() []string    { return nil }
 func (r *recorder) Changed() <-chan struct{} { return nil }
 func (r *recorder) Disconnected()            {}
+func (r *recorder) Stats() *stats.Stats      { return &r.stats }
 
 func TestFailedSaveIsRepeatedInOrder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -52,7 +55,7 @@ func TestFailedSaveIsRepeatedInOrder(t *testing.T) {
 		if !slices.Equal(engine.prices, want) {
 			t.Errorf("%d ticks applied, want all %d in order", len(engine.prices), len(want))
 		}
-		if n := f.dropped.Load(); n != 0 {
+		if n := f.stats.Dropped.Load(); n != 0 {
 			t.Errorf("%d ticks counted as dropped", n)
 		}
 	})
@@ -62,7 +65,7 @@ func TestBatchThatNeverSavesIsCounted(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := NewFeed(&recorder{fail: 1 << 30}, nil)
 		f.apply(t.Context(), make([]stream.Tick, 7))
-		if n := f.dropped.Load(); n != 7 {
+		if n := f.stats.Dropped.Load(); n != 7 {
 			t.Errorf("%d ticks counted as dropped, want 7", n)
 		}
 	})
@@ -83,8 +86,8 @@ func TestFullQueueHoldsTheReaderOnlyBriefly(t *testing.T) {
 		if waited := time.Since(began); waited != maxWait || waited >= silence {
 			t.Errorf("the reader waited %v", waited)
 		}
-		if f.dropped.Load() != 1 || f.full.Load() != 1 || f.pending.Load() != queueSize {
-			t.Errorf("dropped %d, full %d, pending %d", f.dropped.Load(), f.full.Load(), f.pending.Load())
+		if f.stats.Dropped.Load() != 1 || f.stats.Waits.Load() != 1 || f.pending.Load() != queueSize {
+			t.Errorf("dropped %d, full %d, pending %d", f.stats.Dropped.Load(), f.stats.Waits.Load(), f.pending.Load())
 		}
 	})
 }

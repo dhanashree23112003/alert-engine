@@ -548,7 +548,7 @@ $("form").onsubmit = async e => {
 };
 
 // ---- my alerts ----
-let rules = [], alerts = [], only = "", since = "", fresh = new Set(), created = "", unseen = 0, loaded = false, touched = false;
+let rules = [], alerts = [], only = "", since = "", fresh = new Set(), created = "", unseen = 0, loaded = false;
 const tests = {};
 const base = () => "/users/" + encodeURIComponent($("user").value.trim());
 async function api(method, path, body) {
@@ -645,9 +645,8 @@ async function refresh(full = true) {
       fresh = new Set(added.map(x => x.alert_id)); announce(added);
       if ($("view-mine").hidden) { unseen += added.length; badge(); }
     }
-    const opening = !loaded; loaded = true;
+    loaded = true;
     if (r || added.length) { drawRules(); drawAlerts(); }
-    if (opening && !touched && !location.hash && rules.length) go("mine", "replaceState");
     status("Connected");
   } catch { if (run === running) status("Can’t connect, trying again…", true); }
 }
@@ -671,7 +670,6 @@ $("notify").onclick = async () => { await Notification.requestPermission(); offe
 // ---- pages ----
 function badge() { $("unseen").textContent = unseen; $("unseen").hidden = !unseen; document.title = (unseen ? `(${unseen}) ` : "") + "Market alerts"; }
 function go(view, how = "pushState") {
-  touched = true;
   const mine = view === "mine";
   $("view-new").hidden = mine; $("view-mine").hidden = !mine;
   $("tab-new").toggleAttribute("aria-current", false); $("tab-mine").toggleAttribute("aria-current", false);
@@ -698,8 +696,6 @@ drawMarkets(); drawIdeas(); choose("up"); drawRules(); drawAlerts();
 if (location.hash === "#mine" || location.hash === "#new") go(location.hash.slice(1));
 else $("tab-new").setAttribute("aria-current", "page");
 refresh().then(offerPopups);
-$("form").addEventListener("input", () => touched = true);
-$("form").addEventListener("click", () => touched = true);
 // A background tab keeps checking only if it can show pop-ups.
 setInterval(() => { if (!document.hidden || canPop()) refresh(false); }, 1500);
 </script>

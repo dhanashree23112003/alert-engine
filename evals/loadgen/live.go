@@ -76,13 +76,10 @@ func (f *fakeFeed) state() (*websocket.Conn, int, int) {
 }
 
 // floodLive sends all ticks over the WebSocket.
-func floodLive(ctx context.Context, o options, f *fakeFeed, rules []watch, ticks []tick) error {
-	symbols := map[string]bool{}
-	for _, r := range rules {
-		symbols[r.symbol] = true
-	}
+func floodLive(ctx context.Context, o options, e *engine, f *fakeFeed, ticks []tick, rules int) error {
+	symbols := min(o.symbols, rules)
 	for began := time.Now(); ; time.Sleep(10 * time.Millisecond) {
-		if _, n, _ := f.state(); n == len(symbols) {
+		if _, n, _ := f.state(); n == symbols {
 			break
 		}
 		if time.Since(began) > 30*time.Second {
@@ -97,8 +94,12 @@ func floodLive(ctx context.Context, o options, f *fakeFeed, rules []watch, ticks
 
 	conn, _, before := f.state()
 	var slowest time.Duration
+	stalled := make(chan error, 1)
 	began := time.Now()
 	for i := range ticks {
+		if o.stall > 0 && i == len(ticks)/10 {
+			go func() { stalled <- e.stall(ctx, o.stall) }()
+		}
 		if o.rate > 0 {
 			if early := time.Duration(i)*time.Second/time.Duration(o.rate) - time.Since(began); early > time.Millisecond {
 				time.Sleep(early)
@@ -113,6 +114,11 @@ func floodLive(ctx context.Context, o options, f *fakeFeed, rules []watch, ticks
 	took := time.Since(began)
 	fmt.Printf("%d ticks sent in %.2f s: %.0f ticks a second; longest wait for the engine to read: %v\n",
 		len(ticks), took.Seconds(), float64(len(ticks))/took.Seconds(), slowest.Round(time.Millisecond))
+	if o.stall > 0 {
+		if err := <-stalled; err != nil {
+			return err
+		}
+	}
 	if _, _, after := f.state(); after != before {
 		return fmt.Errorf("the engine connected again %d times", after-before)
 	}

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
+	_ "modernc.org/sqlite" // to hold the write lock
 )
 
 // engine is the process under test.
@@ -202,4 +204,20 @@ func (e *engine) alerts(ctx context.Context, rules []watch) ([]firedAlert, error
 		})
 	}
 	return all, group.Wait()
+}
+
+// stall holds the database's write lock, so no save of the engine can finish.
+func (e *engine) stall(ctx context.Context, d time.Duration) error {
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(e.dir, "engine.db")+"?_txlock=immediate&_pragma=busy_timeout(60000)")
+	if err != nil {
+		return fmt.Errorf("stall the database: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("stall the database: %w", err)
+	}
+	time.Sleep(d)
+	fmt.Printf("the database took no writes for %v\n", d)
+	return tx.Rollback()
 }

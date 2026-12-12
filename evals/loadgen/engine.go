@@ -154,8 +154,10 @@ func (e *engine) createRules(ctx context.Context, rules []watch) error {
 type firedAlert struct {
 	RuleID      string    `json:"rule_id"`
 	TriggeredAt time.Time `json:"triggered_at"`
-	ReceivedAt  time.Time `json:"received_at"`
 	DetectedAt  time.Time `json:"detected_at"`
+	Values      struct {
+		Price float64 `json:"price"`
+	} `json:"values"`
 }
 
 // settledAlerts reads all alerts. It waits while more keep coming, and a moment longer to catch any extra ones.

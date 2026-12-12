@@ -883,12 +883,12 @@
      "triggered_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Time of the tick or candle. The live stream rounds tick times down to the minute."
+      "description": "Time of the tick or candle. For a live price, whose timestamp is only a minute, the moment it arrived."
      },
      "received_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Live ticks only: when the tick reached the engine. detected_at minus this is the engine's latency."
+      "description": "Live ticks only: when the tick reached the engine, the same as triggered_at."
      },
      "detected_at": {
       "type": "string",

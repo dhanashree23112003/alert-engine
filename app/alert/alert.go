@@ -15,8 +15,7 @@ type Alert struct {
 	UserID      string
 	Symbol      string
 	TriggeredAt time.Time
-	// ReceivedAt is when the live tick arrived, or zero. The stream rounds tick times down to the minute, so this is
-	// what DetectedAt has to be compared with to see how fast the engine is.
+	// ReceivedAt is when the live tick arrived, or zero. For live ticks it equals TriggeredAt.
 	ReceivedAt time.Time
 	DetectedAt time.Time
 	Values     map[string]any

@@ -12,8 +12,9 @@ import (
 type Tick struct {
 	Symbol string
 	Price  float64
-	Time   time.Time
-	// Received is when the tick arrived.
+	// Time decides which candle the price belongs to. The live stream only gives the minute.
+	Time time.Time
+	// Received is when the tick arrived. For a live tick that is the moment of the price.
 	Received time.Time
 }
 

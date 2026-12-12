@@ -96,7 +96,8 @@ func (b *bench) tick(symbol string, second int, prices ...float64) {
 	b.t.Helper()
 	var batch []stream.Tick
 	for i, p := range prices {
-		batch = append(batch, stream.Tick{Symbol: symbol, Price: p, Time: start.Add(time.Duration(second+i) * time.Second)})
+		at := start.Add(time.Duration(second+i) * time.Second)
+		batch = append(batch, stream.Tick{Symbol: symbol, Price: p, Time: at, Received: at})
 	}
 	if err := b.engine.Apply(b.t.Context(), batch); err != nil {
 		b.t.Fatal(err)
@@ -274,6 +275,97 @@ func TestLiveSymbolWaitsForItsHistory(t *testing.T) {
 	b.tick("BTC/USD", 180, 31, 29) // average 30: still true, then false
 	b.tick("BTC/USD", 185, 31)
 	b.want(127, 185)
+}
+
+// live applies one live tick that arrives at a second and is stamped with a minute, as the stream does.
+func (b *bench) live(second, minute int, price float64) {
+	b.t.Helper()
+	tick := stream.Tick{Symbol: "BTC/USD", Price: price,
+		Time: start.Add(time.Duration(minute) * time.Minute), Received: start.Add(time.Duration(second) * time.Second)}
+	if err := b.engine.Apply(b.t.Context(), []stream.Tick{tick}); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+// warm answers the history request of the first live tick.
+func (b *bench) warm(closes ...float64) {
+	b.t.Helper()
+	w := warmup(b.t, b)
+	length, _ := candle.StreamInterval(w.Interval)
+	var history []candle.Candle
+	for i, c := range closes {
+		history = append(history, candle.Candle{Start: w.Before.Add(-length * time.Duration(len(closes)-i)), Close: c})
+	}
+	if err := b.engine.Merge(b.t.Context(), w, history); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+func TestLiveAlertIsTriggeredWhenThePriceArrives(t *testing.T) {
+	b := newBench(t)
+	b.rule("BTC/USD", above100)
+	b.live(35, 0, 99)
+	b.live(47, 0, 101)
+	b.want(47)
+}
+
+func TestOlderMinuteCorrectsTheClosedCandle(t *testing.T) {
+	b := newBench(t)
+	b.rule("BTC/USD", above100)
+	b.rule("BTC/USD", smaRule("1min")) // price above the average of the last two closes
+	b.live(130, 2, 50)
+	b.warm(10, 20)
+	b.live(150, 2, 14) // the close of minute 2 so far; the average is 15
+	b.live(181, 3, 16) // the average of 20 and 14 is 17
+	b.want()
+	b.live(182, 2, 300) // not a price: no rule may fire. The average becomes 160
+	b.want()
+	b.live(183, 3, 99) // would be above the old average of 17
+	b.want()
+	b.live(184, 2, 12) // corrected again: the average is 16
+	b.live(185, 3, 16.5)
+	b.want(185)
+
+	b.restart() // the corrected close must have been saved
+	b.live(186, 3, 15)
+	b.warm(20, 12)
+	b.live(187, 3, 15.5)
+	b.live(188, 3, 16.5)
+	b.want(185, 188)
+}
+
+func TestCorrectionIsNotACrossing(t *testing.T) {
+	b := newBench(t)
+	b.rule("BTC/USD", `{"left": {"indicator": {"name": "sma", "interval": "1min", "time_period": 1}}, "op": "crosses_above", "right": {"value": 100}}`)
+	b.live(130, 2, 90)
+	b.warm(90, 90)
+	b.live(181, 3, 90)
+	b.live(182, 2, 110)
+	b.live(183, 3, 110)
+	b.want()
+	b.live(241, 4, 120) // minute 3 closes at 110, after a corrected 110: no crossing
+	b.want()
+	b.live(242, 3, 90)
+	b.live(301, 5, 120) // minute 4 closes at 120, after a corrected 90
+	b.live(302, 5, 120) // only the closing tick crosses
+	b.want(301)
+}
+
+func TestCorrectionOfALongerCandle(t *testing.T) {
+	b := newBench(t)
+	b.rule("BTC/USD", smaRule("5min"))
+	b.live(150, 2, 10)
+	b.warm(10, 10)
+	b.live(180, 3, 10)
+	b.live(181, 2, 900)  // the candle is open and has a later price
+	b.live(300, 5, 9)    // it closes at 10 with minute 3; the average is 10
+	b.live(301, 2, 900)  // older than its close
+	b.live(302, 5, 11)   // above 10
+	b.live(303, 5, 9)    // false again
+	b.live(304, 4, 20)   // minute 4 came late: the close is now 20 and the average 15
+	b.live(305, 5, 14.5) // below
+	b.live(306, 5, 15.5) // above
+	b.want(302, 306)
 }
 
 func TestGapDoesNotRepeatAnAlert(t *testing.T) {

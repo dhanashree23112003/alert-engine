@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+/alert-engine
+/data/
+/ai-transcripts*
+/plan.md
+state.json
+__pycache__/
+.DS_Store

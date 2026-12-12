@@ -37,7 +37,6 @@ type config struct {
 	addr      string
 	database  string
 	apiKey    string
-	evalToken string
 	restURL   string
 	streamURL string
 }
@@ -52,7 +51,6 @@ func newServeCommand() *cobra.Command {
 				addr:      ":" + cmp.Or(os.Getenv("PORT"), "8080"),
 				database:  cmp.Or(os.Getenv("DATABASE_PATH"), "data/engine.db"),
 				apiKey:    os.Getenv("TWELVEDATA_API_KEY"),
-				evalToken: os.Getenv("EVAL_TOKEN"),
 				restURL:   cmp.Or(os.Getenv("TWELVEDATA_REST_URL"), restURL),
 				streamURL: cmp.Or(os.Getenv("TWELVEDATA_STREAM_URL"), streamURL),
 			})
@@ -61,9 +59,6 @@ func newServeCommand() *cobra.Command {
 }
 
 func serve(ctx context.Context, cfg config) error {
-	if cfg.evalToken == "" {
-		slog.Warn("EVAL_TOKEN is not set, so /eval/ticks refuses every request")
-	}
 	db, err := storage.Open(ctx, cfg.database)
 	if err != nil {
 		return err
@@ -87,7 +82,7 @@ func serve(ctx context.Context, cfg config) error {
 	rulecontroller.Register(router, rules)
 	alertcontroller.Register(router, alertrepository.New(db))
 	dailycontroller.Register(router, rules, source)
-	streamcontroller.Register(router, engine, cfg.evalToken)
+	streamcontroller.Register(router, engine)
 	web.Register(router)
 
 	group, ctx := errgroup.WithContext(ctx)

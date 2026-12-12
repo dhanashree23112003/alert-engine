@@ -375,11 +375,6 @@
     "operationId": "sendTicks",
     "summary": "Feed ticks for EVAL: symbols",
     "description": "All or nothing. When it answers 200, every tick has been checked and its alerts are saved.",
-    "security": [
-     {
-      "evalToken": []
-     }
-    ],
     "requestBody": {
      "required": true,
      "content": {
@@ -448,16 +443,6 @@
         }
        }
       }
-     },
-     "401": {
-      "description": "The eval token is missing or wrong",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/Error"
-        }
-       }
-      }
      }
     }
    }
@@ -487,12 +472,6 @@
   }
  },
  "components": {
-  "securitySchemes": {
-   "evalToken": {
-    "type": "http",
-    "scheme": "bearer"
-   }
-  },
   "schemas": {
    "Error": {
     "type": "object",

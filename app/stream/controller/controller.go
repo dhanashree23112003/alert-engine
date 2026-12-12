@@ -3,8 +3,6 @@ package controller
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,27 +17,17 @@ import (
 	"alert-engine/app/stream"
 )
 
-const maxBody = 64 << 20
+// maxBody is room for over 100000 ticks. Anyone can call this endpoint, so it must not be able to fill the memory.
+const maxBody = 16 << 20
 
 // Engine checks ticks against rules.
 type Engine interface {
 	Apply(ctx context.Context, ticks []stream.Tick) error
 }
 
-// Register adds the route. With an empty token every request is refused.
-func Register(r gin.IRouter, engine Engine, token string) {
-	r.POST("/eval/ticks", requireToken(token), func(c *gin.Context) { ticks(c, engine) })
-}
-
-func requireToken(token string) gin.HandlerFunc {
-	// Hashing makes both sides equally long, so the comparison does not reveal the token's length.
-	want := sha256.Sum256([]byte("Bearer " + token))
-	return func(c *gin.Context) {
-		got := sha256.Sum256([]byte(c.GetHeader("Authorization")))
-		if token == "" || subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Authorization: send Bearer <eval token>"})
-		}
-	}
+// Register adds the route. It is public, as the brief asks; it only reaches EVAL: symbols.
+func Register(r gin.IRouter, engine Engine) {
+	r.POST("/eval/ticks", func(c *gin.Context) { ticks(c, engine) })
 }
 
 type request struct {

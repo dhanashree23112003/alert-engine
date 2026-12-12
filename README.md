@@ -10,14 +10,13 @@ Traders describe events as rules, the engine watches the market and alerts exact
 
 Needs Go 1.27.
 
-    cp .env.example .env   # fill in the API key and eval token
+    cp .env.example .env   # fill in the API key
     make run               # http://localhost:8080
     make check             # gofmt, golangci-lint, go test -race
 
 | Variable | Meaning |
 | --- | --- |
 | `TWELVEDATA_API_KEY` | API key. Without it only `EVAL:` symbols work. |
-| `EVAL_TOKEN` | Token for `POST /eval/ticks`. Without it every request there gets 401. |
 | `PORT`, `DATABASE_PATH` | Default to `8080` and `data/engine.db` |
 
 `alert-engine serve` runs the engine. `alert-engine supervise` runs it as a child process and starts it again when it
@@ -89,7 +88,7 @@ Responses are cached in the database, so restarts do not spend the credits again
 ## Checks
 
     python3 evals/run_evals.py --cases evals/public_cases.json --url $URL
-    EVAL_TOKEN=... python3 evals/run_tick_evals.py --url $URL          # exact alerts against an independent reference
-    EVAL_TOKEN=... python3 evals/load_test.py --url $URL               # 5000 rules, 100000 ticks, exact alert count
+    python3 evals/run_tick_evals.py --url $URL          # exact alerts against an independent reference
+    python3 evals/load_test.py --url $URL               # 5000 rules, 100000 ticks, exact alert count
     TWELVEDATA_API_KEY=... python3 evals/check_live_indicators.py --url $URL
     python3 evals/credit_test.py --engine ./alert-engine               # takes a few minutes

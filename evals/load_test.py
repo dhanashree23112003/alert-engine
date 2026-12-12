@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Load test through POST /eval/ticks. Standard library only.
 
-  EVAL_TOKEN=... python3 load_test.py --url http://localhost:8080 --users 300 --rules 5000 --symbols 200 --ticks 100000
+  python3 load_test.py --url http://localhost:8080 --users 300 --rules 5000 --symbols 200 --ticks 100000
 
 Every rule is "price gt X", so the right number of alerts is known: one each time the price rises from X or below to above X.
 """
 import argparse
 import json
-import os
 import random
 import secrets
 import time
@@ -18,7 +17,6 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPConnection, HTTPSConnection
 from threading import local
 
-TOKEN = os.environ.get("EVAL_TOKEN", "")
 connections = local()
 
 
@@ -27,7 +25,7 @@ def http(base, method, path, body=None):
     if not hasattr(connections, "c"):
         connections.c = (HTTPSConnection if u.scheme == "https" else HTTPConnection)(u.netloc, timeout=120)
     connections.c.request(method, path, None if body is None else json.dumps(body),
-                          {"Content-Type": "application/json", "Authorization": "Bearer " + TOKEN})
+                          {"Content-Type": "application/json"})
     r = connections.c.getresponse()
     data = r.read()
     # A proxy may deliver a DELETE twice; the second one finds nothing.

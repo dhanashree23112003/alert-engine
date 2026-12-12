@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Checks POST /eval/ticks against an independent reference. Standard library only.
 
-  EVAL_TOKEN=... python3 run_tick_evals.py --url https://your-engine.example.com --save-state ticks.json
+  python3 run_tick_evals.py --url https://your-engine.example.com --save-state ticks.json
   # kill -9 the engine, then:
-  EVAL_TOKEN=... python3 run_tick_evals.py --url ... --after-restart ticks.json
+  python3 run_tick_evals.py --url ... --after-restart ticks.json
 
 The reference recomputes every indicator from scratch from all closes, unlike the engine, which updates them.
 """
 import argparse
 import json
 import math
-import os
 import random
 import secrets
 import sys
@@ -21,7 +20,6 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 SECONDS = {"1min": 60, "5min": 300, "1h": 3600}
-TOKEN = os.environ.get("EVAL_TOKEN", "")
 failures = 0
 
 
@@ -31,11 +29,9 @@ def check(name, ok, detail=""):
     print(f"  [{'PASS' if ok else 'FAIL'}] {name} {detail}".rstrip())
 
 
-def http(method, url, body=None, token=None):
+def http(method, url, body=None):
     req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode())
     req.add_header("Content-Type", "application/json")
-    if token:
-        req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             return r.status, json.loads(r.read() or b"null")
@@ -191,7 +187,7 @@ def wire(symbol, ticks):
 
 def send(url, ticks, size):
     for i in range(0, len(ticks), size):
-        st, body = http("POST", url + "/eval/ticks", {"ticks": ticks[i:i + size]}, TOKEN)
+        st, body = http("POST", url + "/eval/ticks", {"ticks": ticks[i:i + size]})
         if st != 200 or body != {"accepted": len(ticks[i:i + size])}:
             check("ticks accepted", False, f"{st} {body}")
             sys.exit(1)
@@ -246,15 +242,11 @@ def main():
 
     print("Requests")
     one = wire(symbols[0], data[symbols[0]][:1])
-    st, body = http("POST", url + "/eval/ticks", {"ticks": one})
-    check("no token", st == 401 and "error" in body, f"{st}")
-    st, body = http("POST", url + "/eval/ticks", {"ticks": one}, "wrong")
-    check("wrong token", st == 401 and "error" in body, f"{st}")
     for name, ticks in {
         "symbol without EVAL:": [dict(one[0], symbol="BTC/USD")], "no price": [{k: one[0][k] for k in ("symbol", "timestamp")}],
         "bad timestamp": [dict(one[0], timestamp="yesterday")], "price as text": [dict(one[0], price="1")],
     }.items():
-        st, body = http("POST", url + "/eval/ticks", {"ticks": ticks}, TOKEN)
+        st, body = http("POST", url + "/eval/ticks", {"ticks": ticks})
         check(name, st == 400 and "error" in body, f"{st} {body}")
 
     rules = {}
@@ -270,7 +262,7 @@ def main():
     late = [{"symbol": symbols[1], "price": 1000, "timestamp": iso(start)},
             {"symbol": symbols[0], "price": 1000, "timestamp": iso(start)},
             {"symbol": symbols[0], "price": 1001, "timestamp": iso(start - timedelta(seconds=1))}]
-    st, body = http("POST", url + "/eval/ticks", {"ticks": late}, TOKEN)
+    st, body = http("POST", url + "/eval/ticks", {"ticks": late})
     check("a batch with a late tick is refused", st == 400 and "ticks[2]" in str(body), f"{st} {body}")
     _, body = http("GET", f"{url}/users/{user}/alerts")
     check("and none of it is applied", body["alerts"] == [])

@@ -1,0 +1,799 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Alert engine",
+  "version": "1.0.0",
+  "description": "Rules are checked on every tick or on every closed daily candle. A rule fires once when its condition becomes true, and again only after it has been false, separately for each symbol. Rules that use interval 1day, a field or news are daily; all others run on the stream. One rule cannot mix both."
+ },
+ "paths": {
+  "/users/{user_id}/rules": {
+   "parameters": [
+    {
+     "name": "user_id",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string"
+     },
+     "description": "Any string. A user exists as soon as it is used."
+    }
+   ],
+   "post": {
+    "operationId": "createRule",
+    "summary": "Create a rule",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewRule"
+       },
+       "examples": {
+        "stream": {
+         "summary": "Price crosses a level while RSI is low",
+         "value": {
+          "name": "EUR/USD above 1.085 with low RSI",
+          "symbols": [
+           "EUR/USD"
+          ],
+          "condition": {
+           "all": [
+            {
+             "left": {
+              "price": {}
+             },
+             "op": "crosses_above",
+             "right": {
+              "value": 1.085
+             }
+            },
+            {
+             "left": {
+              "indicator": {
+               "name": "rsi",
+               "interval": "5min",
+               "time_period": 14
+              }
+             },
+             "op": "lt",
+             "right": {
+              "value": 40
+             }
+            }
+           ]
+          }
+         }
+        },
+        "daily": {
+         "summary": "Cheap stock above its average",
+         "value": {
+          "name": "Value with momentum",
+          "symbols": [
+           "AAPL",
+           "MSFT"
+          ],
+          "condition": {
+           "all": [
+            {
+             "left": {
+              "field": "statistics.valuations_metrics.trailing_pe"
+             },
+             "op": "lt",
+             "right": {
+              "value": 40
+             }
+            },
+            {
+             "left": {
+              "price": {}
+             },
+             "op": "crosses_above",
+             "right": {
+              "indicator": {
+               "name": "sma",
+               "interval": "1day",
+               "time_period": 50
+              }
+             }
+            }
+           ]
+          }
+         }
+        },
+        "news": {
+         "summary": "Every fresh press release",
+         "value": {
+          "name": "Apple news",
+          "symbols": [
+           "AAPL"
+          ],
+          "condition": {
+           "news": {}
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created. The next tick is already checked against the rule.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rule_id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "rule_id"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The request is wrong. error says where and what to fix.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "operationId": "listRules",
+    "summary": "List rules, oldest first",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "rules": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Rule"
+           }
+          }
+         },
+         "required": [
+          "rules"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/users/{user_id}/rules/{rule_id}": {
+   "parameters": [
+    {
+     "name": "user_id",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string"
+     },
+     "description": "Any string. A user exists as soon as it is used."
+    },
+    {
+     "name": "rule_id",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string"
+     }
+    }
+   ],
+   "delete": {
+    "operationId": "deleteRule",
+    "summary": "Delete a rule. Its alerts stay.",
+    "responses": {
+     "204": {
+      "description": "Deleted"
+     },
+     "404": {
+      "description": "No such rule for this user",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/users/{user_id}/rules/{rule_id}/backtest": {
+   "parameters": [
+    {
+     "name": "user_id",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string"
+     },
+     "description": "Any string. A user exists as soon as it is used."
+    },
+    {
+     "name": "rule_id",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "backtest",
+    "summary": "What the rule would have fired on closed daily candles",
+    "description": "Works for daily rules and for rules on price alone. Fundamentals have their current value on every day.",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "default": 30
+      },
+      "description": "Trading days: days with a daily candle for the symbol"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "alerts": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "symbol": {
+              "type": "string"
+             },
+             "triggered_at": {
+              "type": "string",
+              "format": "date"
+             },
+             "values": {
+              "$ref": "#/components/schemas/Values"
+             }
+            }
+           }
+          }
+         },
+         "required": [
+          "alerts"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The request is wrong. error says where and what to fix.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such rule for this user",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/users/{user_id}/alerts": {
+   "parameters": [
+    {
+     "name": "user_id",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string"
+     },
+     "description": "Any string. A user exists as soon as it is used."
+    }
+   ],
+   "get": {
+    "operationId": "listAlerts",
+    "summary": "List alerts, oldest first",
+    "parameters": [
+     {
+      "name": "since",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      },
+      "description": "Only alerts with detected_at at or after this time"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "alerts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Alert"
+           }
+          }
+         },
+         "required": [
+          "alerts"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The request is wrong. error says where and what to fix.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/eval/ticks": {
+   "post": {
+    "operationId": "sendTicks",
+    "summary": "Feed ticks for EVAL: symbols",
+    "description": "All or nothing. When it answers 200, every tick has been checked and its alerts are saved.",
+    "security": [
+     {
+      "evalToken": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ticks": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "symbol": {
+             "type": "string",
+             "pattern": "^EVAL:.+"
+            },
+            "price": {
+             "type": "number"
+            },
+            "timestamp": {
+             "type": "string",
+             "format": "date-time"
+            }
+           },
+           "required": [
+            "symbol",
+            "price",
+            "timestamp"
+           ]
+          },
+          "description": "In time order for each symbol. Equal timestamps are fine."
+         }
+        },
+        "required": [
+         "ticks"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "accepted": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "accepted"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The request is wrong. error says where and what to fix.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "The eval token is missing or wrong",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "operationId": "health",
+    "summary": "Whether the engine is up",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "evalToken": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string",
+      "examples": [
+       "condition.all[1].op: unknown operator \"between\"; use one of crosses_above, crosses_below, gt, gte, lt, lte"
+      ]
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "NewRule": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "symbols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "examples": [
+       [
+        "EUR/USD",
+        "BTC/USD"
+       ]
+      ]
+     },
+     "condition": {
+      "$ref": "#/components/schemas/Condition"
+     }
+    },
+    "required": [
+     "symbols",
+     "condition"
+    ]
+   },
+   "Rule": {
+    "type": "object",
+    "properties": {
+     "rule_id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "symbols": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "condition": {
+      "$ref": "#/components/schemas/Condition"
+     },
+     "checked_on": {
+      "enum": [
+       "ticks",
+       "daily candles"
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Condition": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "all": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        },
+        "minItems": 1
+       }
+      },
+      "required": [
+       "all"
+      ],
+      "title": "All of these",
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "any": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/Condition"
+        },
+        "minItems": 1
+       }
+      },
+      "required": [
+       "any"
+      ],
+      "title": "Any of these",
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "news": {
+        "type": "object",
+        "maxProperties": 0
+       }
+      },
+      "required": [
+       "news"
+      ],
+      "title": "Fresh news",
+      "description": "True for each press release published in the last 24 hours. Fires once per item. Combine it with other daily conditions inside all.",
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "left": {
+        "$ref": "#/components/schemas/Operand"
+       },
+       "op": {
+        "$ref": "#/components/schemas/Operator"
+       },
+       "right": {
+        "$ref": "#/components/schemas/Operand"
+       }
+      },
+      "required": [
+       "left",
+       "op",
+       "right"
+      ],
+      "title": "Comparison",
+      "description": "False while a value is missing.",
+      "additionalProperties": false
+     }
+    ]
+   },
+   "Operator": {
+    "enum": [
+     "gt",
+     "gte",
+     "lt",
+     "lte",
+     "crosses_above",
+     "crosses_below"
+    ],
+    "description": "crosses_above: left <= right on the previous tick or candle, and left > right now. crosses_below is the reverse."
+   },
+   "Operand": {
+    "oneOf": [
+     {
+      "type": "object",
+      "properties": {
+       "value": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "value"
+      ],
+      "title": "Constant",
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "price": {
+        "type": "object",
+        "maxProperties": 0
+       }
+      },
+      "required": [
+       "price"
+      ],
+      "title": "Price",
+      "description": "Latest tick, or the close of the latest daily candle in daily rules",
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "indicator": {
+        "$ref": "#/components/schemas/Indicator"
+       }
+      },
+      "required": [
+       "indicator"
+      ],
+      "title": "Indicator",
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "properties": {
+       "field": {
+        "type": "string",
+        "examples": [
+         "statistics.valuations_metrics.trailing_pe",
+         "earnings.earnings.0.surprise_prc"
+        ]
+       }
+      },
+      "required": [
+       "field"
+      ],
+      "title": "Fundamentals",
+      "description": "An API endpoint and the path in its response. A number is an array index; 0 is the latest report.",
+      "additionalProperties": false
+     }
+    ]
+   },
+   "Indicator": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "On the stream: sma, ema, rsi, macd, bbands or roc. With interval 1day: any indicator of the Twelve Data API.",
+      "examples": [
+       "rsi"
+      ]
+     },
+     "interval": {
+      "enum": [
+       "1min",
+       "5min",
+       "15min",
+       "30min",
+       "1h",
+       "1day"
+      ]
+     },
+     "time_period": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "output": {
+      "type": "string",
+      "description": "Which value to use if the indicator has several: macd (default), macd_signal or macd_hist; upper_band (default), middle_band or lower_band; or as named by the API."
+     }
+    },
+    "required": [
+     "name",
+     "interval"
+    ],
+    "description": "Computed on closed candles. Takes the API's other parameters too, for example fast_period, slow_period, signal_period and sd. Unknown ones are refused.",
+    "additionalProperties": true
+   },
+   "Values": {
+    "type": "object",
+    "description": "Operand values at the moment of firing, for example {\"price\": 1.0852}"
+   },
+   "Alert": {
+    "type": "object",
+    "properties": {
+     "alert_id": {
+      "type": "string"
+     },
+     "rule_id": {
+      "type": "string"
+     },
+     "symbol": {
+      "type": "string"
+     },
+     "triggered_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time of the tick or candle. The live stream rounds tick times down to the minute."
+     },
+     "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Live ticks only: when the tick reached the engine. detected_at minus this is the engine's latency."
+     },
+     "detected_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "values": {
+      "$ref": "#/components/schemas/Values"
+     }
+    },
+    "required": [
+     "alert_id",
+     "rule_id",
+     "symbol",
+     "triggered_at",
+     "detected_at",
+     "values"
+    ]
+   }
+  }
+ }
+}

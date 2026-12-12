@@ -2,10 +2,13 @@
 package repository
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	alerts "alert-engine/app/alert/repository"
@@ -66,14 +69,21 @@ func (r *Repository) Cached(ctx context.Context, key string) ([]byte, time.Time,
 	if err != nil {
 		return nil, time.Time{}, false, fmt.Errorf("read cache: %w", err)
 	}
+	if body, err = unpack(body); err != nil {
+		return nil, time.Time{}, false, fmt.Errorf("unpack cached %s: %w", key, err)
+	}
 	return body, storage.Time(expires), true, nil
 }
 
 // Cache stores a value until it expires.
 func (r *Repository) Cache(ctx context.Context, key string, body []byte, expires time.Time) error {
+	packed, err := pack(body)
+	if err != nil {
+		return fmt.Errorf("pack %s: %w", key, err)
+	}
 	return r.db.Update(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO api_cache (key, body, expires_at) VALUES (?, ?, ?)`,
-			key, body, storage.Micros(expires))
+			key, packed, storage.Micros(expires))
 		if err != nil {
 			return fmt.Errorf("write cache: %w", err)
 		}
@@ -89,4 +99,25 @@ func (r *Repository) Purge(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+// Compressed, the candles of a thousand symbols take megabytes instead of a tenth of the volume.
+func pack(body []byte) ([]byte, error) {
+	var out bytes.Buffer
+	w := gzip.NewWriter(&out)
+	if _, err := w.Write(body); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+func unpack(packed []byte) ([]byte, error) {
+	r, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(r)
 }

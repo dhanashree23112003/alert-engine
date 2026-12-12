@@ -25,6 +25,7 @@ import (
 	streamservice "alert-engine/app/stream/service"
 	streamworker "alert-engine/app/stream/worker"
 	"alert-engine/app/twelvedata"
+	"alert-engine/app/web"
 )
 
 const (
@@ -87,6 +88,7 @@ func serve(ctx context.Context, cfg config) error {
 	alertcontroller.Register(router, alertrepository.New(db))
 	dailycontroller.Register(router, rules, source)
 	streamcontroller.Register(router, engine, cfg.evalToken)
+	web.Register(router)
 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error { return httpserver.Run(ctx, cfg.addr, router) })

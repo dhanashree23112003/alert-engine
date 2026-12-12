@@ -13,10 +13,11 @@ import (
 
 const (
 	warmupWorkers = 8
-	// The API can publish a candle a few seconds after it closes. Wait for it this many times, then go on without:
-	// an illiquid symbol may really have no candle there.
-	lateCandleRetries = 3
-	lateCandleDelay   = 4 * time.Second
+	// settleTime is how long after a candle closes the API has it. Measured: 16 to 21 seconds.
+	settleTime = 25 * time.Second
+	// After that a missing candle is looked for a few more times. An illiquid symbol may really have none.
+	lateCandleRetries = 2
+	lateCandleDelay   = 5 * time.Second
 	failureDelay      = 5 * time.Second
 )
 
@@ -73,6 +74,9 @@ func (w *Warmup) serve(ctx context.Context, request stream.Warmup) {
 
 func (w *Warmup) fetch(ctx context.Context, request stream.Warmup) ([]candle.Candle, error) {
 	length, _ := candle.StreamInterval(request.Interval) // the engine only asks for intervals it supports
+	if err := sleep(ctx, settleTime-time.Since(request.Before)); err != nil {
+		return nil, err
+	}
 	for attempt := 0; ; attempt++ {
 		candles, err := w.source.Candles(ctx, request.Symbol, request.Interval, request.Count)
 		if err != nil {
@@ -82,10 +86,20 @@ func (w *Warmup) fetch(ctx context.Context, request stream.Warmup) ([]candle.Can
 		if complete || attempt == lateCandleRetries {
 			return candles, nil
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(lateCandleDelay):
+		if err := sleep(ctx, lateCandleDelay); err != nil {
+			return nil, err
 		}
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
 	}
 }

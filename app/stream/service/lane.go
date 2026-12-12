@@ -314,8 +314,9 @@ func (l *lane) check(w *watched, t stream.Tick, out *changeSet) {
 	}
 }
 
-// merge puts candles from the API in front of the ones built from this session's ticks.
-func (l *lane) merge(s *series, fetched []candle.Candle) error {
+// merge puts candles from the API in front of the ones built from this session's ticks. An indicator that needs more
+// than the requested number, because its rule was added after the request, keeps waiting for a longer history.
+func (l *lane) merge(s *series, fetched []candle.Candle, requested int) error {
 	merged := make([]candle.Candle, 0, len(fetched)+len(s.closed))
 	for _, c := range fetched {
 		if c.Start.Before(s.ownFrom) {
@@ -335,10 +336,14 @@ func (l *lane) merge(s *series, fetched []candle.Candle) error {
 		if err := ind.rebuild(); err != nil {
 			return err
 		}
-		ind.pending = false
+		ind.pending = ind.spec.History()+extraCandles > requested
+		s.needWarmup = s.needWarmup || ind.pending
 	}
 	return nil
 }
+
+// extraCandles are requested on top of what the indicators need: the latest candle may be open or already our own.
+const extraCandles = 2
 
 // warmups returns the history requests that are due.
 func (l *lane) warmups() []stream.Warmup {
@@ -354,7 +359,7 @@ func (l *lane) warmups() []stream.Warmup {
 			}
 		}
 		s.needWarmup, s.warming = false, true
-		out = append(out, stream.Warmup{Symbol: l.symbol, Interval: s.interval, Count: count + 2, Before: s.ownFrom})
+		out = append(out, stream.Warmup{Symbol: l.symbol, Interval: s.interval, Count: count + extraCandles, Before: s.ownFrom})
 	}
 	return out
 }

@@ -294,7 +294,7 @@ func (e *Engine) Merge(ctx context.Context, w stream.Warmup, fetched []candle.Ca
 			s.needWarmup = true
 			return nil
 		}
-		if err := l.merge(s, fetched); err != nil {
+		if err := l.merge(s, fetched, w.Count); err != nil {
 			return err
 		}
 		if err := e.repo.ReplaceCandles(ctx, l.symbol, s.interval, s.closed); err != nil {
@@ -302,6 +302,7 @@ func (e *Engine) Merge(ctx context.Context, w stream.Warmup, fetched []candle.Ca
 			return fmt.Errorf("save history of %s: %w", l.symbol, err)
 		}
 		slog.Info("indicators warmed up", "symbol", l.symbol, "interval", s.interval, "candles", len(s.closed))
+		e.requestWarmups(l)
 		return nil
 	})
 }

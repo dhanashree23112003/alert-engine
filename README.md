@@ -5,6 +5,7 @@ Traders describe events as rules, the engine watches the market and alerts exact
 
 - Live: <https://alert-engine-production-241c4e51.up.railway.app>
 - API description for agents: [`/openapi.json`](https://alert-engine-production-241c4e51.up.railway.app/openapi.json)
+- Flowchart: [the whole system, and every step from rule to alert](docs/alert-engine-flowchart.pdf) (PDF, 2 pages)
 
 ## Run
 
